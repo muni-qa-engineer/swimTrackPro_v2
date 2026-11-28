@@ -510,11 +510,6 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="swimmerHeight" class="form-label">Height (Optional, in cm)</label>
-                        <input type="number" id="swimmerHeight" name="height" class="form-control" placeholder="e.g. 172" value="{{ swimmer.height or '' }}">
-                    </div>
-
-                    <div class="mb-3">
                         <label for="emergencyName" class="form-label">Emergency Contact Name</label>
                         <input type="text" id="emergencyName" name="emergency_name" class="form-control" placeholder="Parent / Spouse / Guardian" value="{{ swimmer.emergency_name or '' }}">
                     </div>
@@ -635,9 +630,6 @@
                                         <i class="fa-solid fa-map-location-dot me-1"></i> Locate Pool on Maps
                                     </button>
                                     <span class="text-muted small">•</span>
-                                    <button type="button" class="btn btn-link text-primary p-0 small text-decoration-none fw-semibold" onclick="detectCurrentLocationPool()">
-                                        <i class="fa-solid fa-crosshairs me-1"></i> Detect Near Me
-                                    </button>
                                 </div>
                             </div>
                             <div class="input-group">
@@ -718,34 +710,6 @@
                                 <option value="Open Practice" {% if swimmer.training_type == 'Open Practice' %}selected{% endif %}>Self Practice with Coach Guidance</option>
                             </select>
                         </div>
-
-                        <div class="col-md-6 mt-3">
-                            <label for="preferredTime" class="form-label">Preferred Time Slot</label>
-                            <select id="preferredTime" name="preferred_time" class="form-select">
-                                <option value="Morning 6:00 AM - 7:00 AM" {% if swimmer.preferred_time == 'Morning 6:00 AM - 7:00 AM' or not swimmer.preferred_time %}selected{% endif %}>Morning: 6:00 AM - 7:00 AM</option>
-                                <option value="Morning 7:00 AM - 8:00 AM" {% if swimmer.preferred_time == 'Morning 7:00 AM - 8:00 AM' %}selected{% endif %}>Morning: 7:00 AM - 8:00 AM</option>
-                                <option value="Evening 5:00 PM - 6:00 PM" {% if swimmer.preferred_time == 'Evening 5:00 PM - 6:00 PM' %}selected{% endif %}>Evening: 5:00 PM - 6:00 PM</option>
-                                <option value="Evening 6:00 PM - 7:00 PM" {% if swimmer.preferred_time == 'Evening 6:00 PM - 7:00 PM' %}selected{% endif %}>Evening: 6:00 PM - 7:00 PM</option>
-                                <option value="Evening 7:00 PM - 8:00 PM" {% if swimmer.preferred_time == 'Evening 7:00 PM - 8:00 PM' %}selected{% endif %}>Evening: 7:00 PM - 8:00 PM</option>
-                                <option value="Flexible" {% if swimmer.preferred_time == 'Flexible' %}selected{% endif %}>Flexible / As per schedule</option>
-                            </select>
-                        </div>
-
-                        <!-- Preferred Days Interactive Multi-Select Pills -->
-                        <div class="col-12 mt-3">
-                            <label class="form-label">Preferred Days</label>
-                            <div class="stp-pill-container" id="swimmerDaysGroup">
-                                {% set week_days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}
-                                {% for day in week_days %}
-                                    <div class="stp-select-pill {% if day in swimmer_days %}active{% endif %}" data-value="{{ day }}" data-name="preferred_days">
-                                        <i class="fa-solid fa-check check-icon"></i>
-                                        <span>{{ day }}</span>
-                                        <input type="checkbox" name="preferred_days" value="{{ day }}" {% if day in swimmer_days %}checked{% endif %} style="display: none;">
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-
                     </div>
                 </div>
 
