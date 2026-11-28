@@ -70,13 +70,8 @@ class TestIdCardModalEnhancements(unittest.TestCase):
         html = res.data.decode('utf-8')
         # Check essential modal elements
         self.assertIn('idCardModal', html)
-        self.assertIn('idCardFlipContainer', html)
         self.assertIn('idCardFrontFace', html)
-        self.assertIn('idCardBackFace', html)
-        self.assertIn('downloadIdCardBtn', html)
-        self.assertIn('toggleCardFlip', html)
         self.assertIn('showMyIdCard', html)
-        self.assertIn('html2canvas', html)
 
 if __name__ == '__main__':
     unittest.main()

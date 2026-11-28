@@ -9,47 +9,26 @@
 
 <!-- ID Card Modal -->
 <div class="modal fade" id="idCardModal" tabindex="-1" aria-labelledby="idCardModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 390px;">
     <div class="modal-content id-card-modal-content border-0 shadow-2xl position-relative overflow-hidden">
       
       <!-- Modal Header Bar -->
       <div class="id-card-modal-header d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom border-white-10">
         <div class="d-flex align-items-center gap-2">
             <span class="pulse-status-dot"></span>
-            <span class="text-white fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.76rem;">
-                Digital Member ID
-            </span>
-            <span class="badge rounded-pill text-success bg-success/15 border border-success/30" style="font-size: 0.65rem; padding: 0.2rem 0.5rem;">
-                <i class="fa-solid fa-circle-check me-1"></i> VERIFIED
+            <span class="text-white fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.78rem;">
+                My ID Card
             </span>
         </div>
-
-        <!-- Front / Back Toggle Tabs -->
-        <div class="d-flex align-items-center gap-2">
-            <div class="id-card-toggle-group btn-group p-0.5 rounded-pill">
-                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1 active" id="cardTabFront" onclick="flipCardTo('front')" title="Show Front">
-                    <i class="fa-solid fa-address-card me-1"></i> Front
-                </button>
-                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1" id="cardTabBack" onclick="flipCardTo('back')" title="Show Back">
-                    <i class="fa-solid fa-rotate me-1"></i> Back
-                </button>
-            </div>
-            <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
-      <!-- Modal Body (Houses 3D Card) -->
+      <!-- Modal Body (Houses Card) -->
       <div class="modal-body p-3 p-sm-4 d-flex flex-column align-items-center justify-content-center">
         
-        <!-- 3D Flip Container -->
-        <div class="id-card-flip-container" id="idCardFlipContainer" onclick="toggleCardFlip(event)" title="Click anywhere on card to flip">
-            
-            <div class="id-card-flipper" id="idCardFlipper">
-                
-                <!-- ============================================================= -->
-                <!-- FRONT SIDE OF ID CARD                                         -->
-                <!-- ============================================================= -->
-                <div class="id-card-face id-card-front rounded-4 overflow-hidden" id="idCardFrontFace">
+        <!-- ID Card Frame Container -->
+        <div class="id-card-frame-container" id="idCardFlipContainer" style="width: 340px; height: 535px; max-width: 100%;">
+            <div class="id-card-face id-card-front rounded-4 overflow-hidden position-relative w-100 h-100" id="idCardFrontFace">
                     
                     <!-- Holographic Foil Sheen Overlay (Reflective Lighting Effect) -->
                     <div class="id-card-hologram-sheen"></div>
@@ -200,156 +179,18 @@
                     </div>
 
                     <!-- Digital Pass Base Strip -->
-                    <div class="id-card-barcode-strip px-3 py-1.5 d-flex align-items-center justify-content-between position-relative z-2">
-                        <span class="text-white-50" style="font-size: 0.62rem;">
-                            <i class="fa-solid fa-shield-halved text-info me-1"></i> Official Digital Pass
+                    <div class="id-card-barcode-strip px-3 py-2 d-flex align-items-center justify-content-between position-relative z-2">
+                        <span class="text-white-50" style="font-size: 0.65rem;">
+                            <i class="fa-solid fa-shield-halved text-info me-1"></i> Official Digital ID
                         </span>
-                        <span class="text-white-50" style="font-size: 0.62rem;">
-                            <i class="fa-solid fa-rotate me-1 text-primary"></i> Tap to flip
+                        <span class="text-white-50 font-monospace" style="font-size: 0.62rem;">
+                            STP • VERIFIED
                         </span>
-                    </div>
-
-                </div>
-
-                <!-- ============================================================= -->
-                <!-- BACK SIDE OF ID CARD                                          -->
-                <!-- ============================================================= -->
-                <div class="id-card-face id-card-back rounded-4 overflow-hidden" id="idCardBackFace">
-                    
-                    <!-- Back Hologram Sheen -->
-                    <div class="id-card-hologram-sheen"></div>
-
-                    <!-- Top Accent Horizon Bar -->
-                    <div class="id-card-top-accent"></div>
-
-                    <!-- Magnetic Stripe -->
-                    <div class="id-card-magstripe">
-                        <div class="magstripe-hologram-thread"></div>
-                    </div>
-
-                    <!-- Back Card Header -->
-                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom border-white-10 position-relative z-2">
-                        <div class="d-flex align-items-center gap-1.5 text-white">
-                            <i class="fa-solid fa-shield-heart text-danger"></i>
-                            <span class="fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.76rem;">
-                                Emergency & Verification Info
-                            </span>
-                        </div>
-                        <span class="badge bg-secondary text-white-50 font-monospace" style="font-size: 0.62rem;">SECURE BACK</span>
-                    </div>
-
-                    <!-- Contact & Identity Rows -->
-                    <div class="px-3 py-2.5 d-flex flex-column gap-2 position-relative z-2 flex-grow-1">
-                        
-                        <!-- Registered Mobile -->
-                        <div class="id-card-back-item p-2 rounded-2">
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="id-card-back-icon text-primary bg-primary/10">
-                                    <i class="fa-solid fa-phone"></i>
-                                </div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <small class="id-card-caption d-block">REGISTERED MOBILE</small>
-                                    <span id="idCardPhone" class="text-white fw-bold font-monospace text-truncate d-block" style="font-size: 0.84rem;">Not provided</span>
-                                </div>
-                                <a id="idCardPhoneLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Call</a>
-                            </div>
-                        </div>
-
-                        <!-- Registered Email -->
-                        <div class="id-card-back-item p-2 rounded-2">
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="id-card-back-icon text-info bg-info/10">
-                                    <i class="fa-solid fa-envelope"></i>
-                                </div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <small class="id-card-caption d-block">REGISTERED EMAIL</small>
-                                    <span id="idCardEmail" class="text-white fw-bold text-truncate d-block" style="font-size: 0.8rem;">Not provided</span>
-                                </div>
-                                <a id="idCardEmailLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Email</a>
-                            </div>
-                        </div>
-
-                        <!-- Address / Training Facility -->
-                        <div class="id-card-back-item p-2 rounded-2">
-                            <div class="d-flex align-items-start gap-2">
-                                <div class="id-card-back-icon text-warning bg-warning/10 mt-0.5">
-                                    <i class="fa-solid fa-location-dot"></i>
-                                </div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <small class="id-card-caption d-block">LOCATION / TRAINING FACILITY</small>
-                                    <span id="idCardAddress" class="text-white small fw-semibold d-block text-break" style="font-size: 0.76rem; line-height: 1.25;">Not provided</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Emergency Contact (Swimmers) -->
-                        <div class="id-card-back-item p-2 rounded-2" id="idCardEmergencyRow" style="display: none;">
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="id-card-back-icon text-danger bg-danger/10">
-                                    <i class="fa-solid fa-truck-medical"></i>
-                                </div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <small class="id-card-caption d-block text-danger-emphasis">EMERGENCY CONTACT</small>
-                                    <span id="idCardEmergency" class="text-white fw-bold text-truncate d-block" style="font-size: 0.8rem;">None</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Validity & Status Pill -->
-                        <div class="d-flex align-items-center justify-content-between p-2 rounded-2 mt-auto" style="background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.12);">
-                            <div>
-                                <small class="text-muted d-block" style="font-size: 0.65rem;">VALIDITY PERIOD</small>
-                                <strong class="text-white small" style="font-size: 0.75rem;">2026 - 2027 (Annual)</strong>
-                            </div>
-                            <div class="text-end">
-                                <small class="text-muted d-block" style="font-size: 0.65rem;">ISSUING AUTHORITY</small>
-                                <strong class="text-info small" style="font-size: 0.75rem;">SwimTrackPro Registry</strong>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <!-- Terms & Security Disclaimer -->
-                    <div class="px-3 py-2 border-top border-white-10 text-center position-relative z-2" style="background: rgba(0,0,0,0.3);">
-                        <p class="text-muted mb-0" style="font-size: 0.62rem; line-height: 1.25;">
-                            Property of SwimTrackPro Aquatic Systems. Unauthorized duplication is strictly prohibited.
-                        </p>
-                        <p class="text-muted mb-0" style="font-size: 0.62rem; line-height: 1.25;">
-                            If found, return to administration or contact info@swimtrackpro.com.
-                        </p>
-                        <div class="mt-1 d-flex align-items-center justify-content-center gap-1 text-primary cursor-pointer" style="font-size: 0.68rem;" onclick="flipCardTo('front')">
-                            <i class="fa-solid fa-rotate-left"></i> <span>Tap to flip back</span>
-                        </div>
                     </div>
 
                 </div>
 
             </div>
-        </div>
-
-        <!-- Action Toolbar Below Card -->
-        <div class="id-card-action-bar w-100 mt-3 pt-2 d-flex flex-wrap align-items-center justify-content-center gap-2">
-            
-            <!-- Flip Button -->
-            <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 py-1.5" onclick="toggleCardFlip(event)" title="Flip between Front and Back">
-                <i class="fa-solid fa-rotate me-1 text-primary"></i> Flip Card
-            </button>
-
-            <!-- Download PNG Image -->
-            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 py-1.5 fw-semibold shadow" id="downloadIdCardBtn" onclick="downloadIdCardImage()" title="Download High-Resolution PNG">
-                <i class="fa-solid fa-download me-1"></i> Download PNG
-            </button>
-
-            <!-- Print Card -->
-            <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 py-1.5" onclick="printIdCard()" title="Print Physical Card">
-                <i class="fa-solid fa-print me-1"></i> Print
-            </button>
-
-            <!-- Copy ID Number -->
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1.5 text-white" onclick="copyIdNumber(event)" title="Copy Digital ID to clipboard">
-                <i class="fa-regular fa-copy me-1 text-info"></i> <span id="copyBtnLabel">Copy ID</span>
-            </button>
-        </div>
 
       </div>
 

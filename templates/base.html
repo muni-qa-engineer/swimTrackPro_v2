@@ -820,7 +820,11 @@
                 document.getElementById('global-page-loader').classList.remove('active');
             });
             
-            // Fallback JS removed to allow Bootstrap JS to manage dropdowns.
+            // Ensure avatar dropdown is initialized with Bootstrap
+            const avatarDropdown = document.getElementById('avatarDropdown');
+            if (avatarDropdown && typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
+                bootstrap.Dropdown.getOrCreateInstance(avatarDropdown);
+            }
             // Global Loading Spinner for all form submissions
             document.addEventListener('submit', function(e) {
                 if (e.defaultPrevented) return;
