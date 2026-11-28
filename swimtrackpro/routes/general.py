@@ -1910,21 +1910,58 @@ def register_general_routes(app):
         phone = session.get('phone', '')
         email = ""
         address = ""
+        role_type = "ATHLETE"
+        skill_or_exp = ""
+        emergency = ""
+        status = "Active"
+        facility = "Main Aquatic Center"
         
         if role == 'admin':
-            title = "SwimTrackPro Admin"
-            cursor.execute("SELECT phone, email, residence_location FROM trainers WHERE LOWER(username) = LOWER(%s)", (session.get('admin_username', 'admin'),))
+            title = "Super Admin • Central Administration"
+            role_type = "SUPER ADMIN"
+            cursor.execute("SELECT phone, email, residence_location, experience FROM trainers WHERE LOWER(username) = LOWER(%s)", (session.get('admin_username', 'admin'),))
             row = cursor.fetchone()
             if row:
-                phone, email, address = row[0], row[1], row[2]
+                phone = row[0] or phone
+                email = row[1] or email
+                address = row[2] or address
+                skill_or_exp = row[3] or "Lead Administrator"
         elif role == 'trainer':
-            title = "SwimTrackPro Coach"
-            cursor.execute("SELECT phone, email, residence_location FROM trainers WHERE username = %s", (session.get('trainer_username'),))
+            title = "Senior Swimming Coach"
+            role_type = "COACH"
+            cursor.execute("SELECT phone, email, residence_location, professional_title, experience, qualification, profile_approval_status FROM trainers WHERE username = %s", (session.get('trainer_username'),))
             row = cursor.fetchone()
             if row:
-                phone, email, address = row[0], row[1], row[2]
+                phone = row[0] or phone
+                email = row[1] or email
+                address = row[2] or address
+                if row[3]: title = row[3]
+                skill_or_exp = f"{row[4] or '5+ yrs'} Exp • {row[5] or 'Certified'}"
+                status = row[6] or "Approved"
         else:
-            title = "SwimTrackPro Student"
+            title = "SwimTrackPro Swimmer"
+            role_type = "ATHLETE"
+            swimmer_phone = session.get('phone', '')
+            cursor.execute("SELECT email, address, city, state, preferred_location, skill_level, emergency_name, emergency_phone, account_status FROM swimmer_profiles WHERE phone = %s", (swimmer_phone,))
+            row = cursor.fetchone()
+            if row:
+                if row[0]: email = row[0]
+                addr_parts = [p for p in [row[1], row[2], row[3]] if p]
+                if addr_parts: address = ", ".join(addr_parts)
+                facility = row[4] or "Main Aquatic Center"
+                skill_level = row[5] or "Swimmer"
+                title = f"{skill_level} Swimmer"
+                skill_or_exp = f"{skill_level} • {facility}"
+                if row[6] or row[7]:
+                    emergency = f"{row[6] or 'Emergency'}: {row[7] or ''}".strip(": ")
+                status = row[8] or "Active"
+            else:
+                cursor.execute("SELECT email, address, emergency_contact FROM user_activity WHERE phone = %s", (swimmer_phone,))
+                u_row = cursor.fetchone()
+                if u_row:
+                    if u_row[0]: email = u_row[0]
+                    if u_row[1]: address = u_row[1]
+                    if u_row[2]: emergency = u_row[2]
             
         # Fetch from profile_pictures table
         cursor.execute("SELECT filename FROM profile_pictures WHERE id_number = %s", (id_number,))
@@ -1946,7 +1983,14 @@ def register_general_routes(app):
             'phone': phone,
             'email': email,
             'address': address,
-            'photo': photo
+            'photo': photo,
+            'role': role,
+            'role_type': role_type,
+            'skill_or_exp': skill_or_exp,
+            'emergency': emergency,
+            'status': status,
+            'facility': facility,
+            'member_since': '2026'
         })
 
     @app.route('/api/upload_id_card_photo', methods=['POST'])
@@ -2034,6 +2078,73 @@ def register_general_routes(app):
         conn.close()
         
         return jsonify({'success': True})
+
+    @app.route('/verify_id')
+    @app.route('/verify_id/<id_number>')
+    def verify_id_credential(id_number=None):
+        target_id = (id_number or request.args.get('id', '')).strip().upper()
+        if not target_id:
+            flash("Please enter an ID number to verify.", "info")
+            return redirect(url_for("index"))
+            
+        conn = get_pg_connection()
+        cursor = conn.cursor()
+        
+        holder_name = None
+        role_type = "Verified Member"
+        title = "SwimTrackPro Credential Holder"
+        status = "Active"
+        photo = None
+        
+        # Check trainer
+        cursor.execute("SELECT name, professional_title, profile_approval_status, is_blocked FROM trainers WHERE UPPER(id_number) = %s", (target_id,))
+        t_row = cursor.fetchone()
+        if t_row:
+            holder_name = t_row[0]
+            title = t_row[1] or "Swimming Coach"
+            role_type = "Official Swimming Coach"
+            status = "Suspended" if t_row[3] else (t_row[2] or "Approved & Active")
+        else:
+            # Check user_activity or swimmer_profiles
+            cursor.execute("SELECT user_name, phone FROM user_activity WHERE UPPER(id_number) = %s", (target_id,))
+            u_row = cursor.fetchone()
+            if u_row:
+                holder_name = u_row[0]
+                phone = u_row[1]
+                role_type = "Registered Athlete / Swimmer"
+                cursor.execute("SELECT skill_level, preferred_location, account_status FROM swimmer_profiles WHERE phone = %s", (phone,))
+                sp_row = cursor.fetchone()
+                if sp_row:
+                    title = f"{sp_row[0] or 'Registered'} Swimmer • {sp_row[1] or 'Aquatic Center'}"
+                    status = sp_row[2] or "Active"
+                else:
+                    title = "Registered Swimmer"
+            else:
+                if target_id.startswith("STPA"):
+                    holder_name = "Super Admin"
+                    role_type = "Platform Administration"
+                    title = "Central Technical Administration"
+                    status = "Authorized"
+                    
+        # Check photo
+        cursor.execute("SELECT filename FROM profile_pictures WHERE UPPER(id_number) = %s", (target_id,))
+        p_row = cursor.fetchone()
+        if p_row and p_row[0]:
+            photo = p_row[0] if p_row[0].startswith('http') else url_for('static', filename='profile_pictures/' + p_row[0])
+            
+        conn.close()
+        
+        from datetime import datetime
+        now_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+        
+        return render_template('verify_id.html',
+                               id_number=target_id,
+                               holder_name=holder_name or "Official Member",
+                               role_type=role_type,
+                               title=title,
+                               status=status,
+                               photo=photo,
+                               verified_at=now_str)
 
     app.add_url_rule(
         "/profile",

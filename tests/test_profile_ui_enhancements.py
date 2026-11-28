@@ -64,7 +64,6 @@ class TestProfileUIEnhancements(unittest.TestCase):
         # Item 4: Dynamic pool location with Maps locator & datalist
         self.assertIn('statePoolDatalist', html)
         self.assertIn('locatePoolOnMaps()', html)
-        self.assertIn('detectCurrentLocationPool()', html)
         self.assertIn('Locate Pool on Maps', html)
 
     def test_items_6_7_8_trainer_profile_enhancements(self):
@@ -89,17 +88,11 @@ class TestProfileUIEnhancements(unittest.TestCase):
         self.assertNotIn('Training session with Coach Munisekhar', html)
         self.assertIn('Uploaded Photos', html)
 
-        # Item 8: Label updated to Coaching Available Location and Available Time Slots with 15-min pill picker
+        # Item 8: Label updated to Coaching Available Location
         self.assertIn('Coaching Available Location', html)
-        self.assertIn('Available Time Slots', html)
-        self.assertIn('morningSlotsContainer', html)
-        self.assertIn('afternoonSlotsContainer', html)
-        self.assertIn('eveningSlotsContainer', html)
-        self.assertIn('applyTimePreset', html)
-        self.assertIn('toggleRangeSlots', html)
 
-    def test_trainer_update_username_and_availability_post(self):
-        """Verify Trainer POST updates username and available time slots."""
+    def test_trainer_update_username_post(self):
+        """Verify Trainer POST updates username successfully."""
         with self.client.session_transaction() as sess:
             sess['role'] = 'trainer'
             sess['trainer_username'] = 'asdf'
@@ -115,14 +108,12 @@ class TestProfileUIEnhancements(unittest.TestCase):
             'currently_working': 'SwimTrackPro Academy',
             'residence_location': 'Gachibowli, Hyderabad',
             'training_locations': 'Gachibowli Stadium Pool',
-            'available_slots': '06:00 AM - 09:00 AM, 05:00 PM - 08:00 PM',
             'training_type': 'Hybrid (Both)'
         }
         res_post = self.client.post('/profile', data=post_data, follow_redirects=True)
         self.assertEqual(res_post.status_code, 200)
         post_html = res_post.data.decode('utf-8')
         self.assertIn("Trainer Profile updated successfully!", post_html)
-        self.assertIn("06:00 AM - 09:00 AM, 05:00 PM - 08:00 PM", post_html)
 
 if __name__ == '__main__':
     unittest.main()

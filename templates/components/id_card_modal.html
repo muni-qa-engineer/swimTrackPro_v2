@@ -1,206 +1,497 @@
-<!-- ID Card Modal Component -->
-<!-- Include Cropper.js -->
+<!-- ============================================================= -->
+<!-- SwimTrackPro Enhanced Digital ID Card Modal Component          -->
+<!-- ============================================================= -->
+
+<!-- Dependencies: Cropper.js & html2canvas for Download Feature -->
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
+<!-- ID Card Modal -->
 <div class="modal fade" id="idCardModal" tabindex="-1" aria-labelledby="idCardModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 bg-transparent shadow-none" style="pointer-events: none;">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+    <div class="modal-content id-card-modal-content border-0 shadow-2xl position-relative overflow-hidden">
       
-      <div class="modal-body d-flex justify-content-center align-items-center" style="pointer-events: auto;">
+      <!-- Modal Header Bar -->
+      <div class="id-card-modal-header d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom border-white-10">
+        <div class="d-flex align-items-center gap-2">
+            <span class="pulse-status-dot"></span>
+            <span class="text-white fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.76rem;">
+                Digital Member ID
+            </span>
+            <span class="badge rounded-pill text-success bg-success/15 border border-success/30" style="font-size: 0.65rem; padding: 0.2rem 0.5rem;">
+                <i class="fa-solid fa-circle-check me-1"></i> VERIFIED
+            </span>
+        </div>
+
+        <!-- Front / Back Toggle Tabs -->
+        <div class="d-flex align-items-center gap-2">
+            <div class="id-card-toggle-group btn-group p-0.5 rounded-pill">
+                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1 active" id="cardTabFront" onclick="flipCardTo('front')" title="Show Front">
+                    <i class="fa-solid fa-address-card me-1"></i> Front
+                </button>
+                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1" id="cardTabBack" onclick="flipCardTo('back')" title="Show Back">
+                    <i class="fa-solid fa-rotate me-1"></i> Back
+                </button>
+            </div>
+            <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+
+      <!-- Modal Body (Houses 3D Card) -->
+      <div class="modal-body p-3 p-sm-4 d-flex flex-column align-items-center justify-content-center">
         
-        <!-- Flip Container -->
-        <div class="id-card-flip-container" onclick="this.classList.toggle('flipped')">
-            <div class="id-card-flipper">
+        <!-- 3D Flip Container -->
+        <div class="id-card-flip-container" id="idCardFlipContainer" onclick="toggleCardFlip(event)" title="Click anywhere on card to flip">
+            
+            <div class="id-card-flipper" id="idCardFlipper">
                 
-                <!-- Front Side -->
-                <div class="id-card-front card border-0 rounded-4 overflow-hidden" style="background-color: #1565c0; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                <!-- ============================================================= -->
+                <!-- FRONT SIDE OF ID CARD                                         -->
+                <!-- ============================================================= -->
+                <div class="id-card-face id-card-front rounded-4 overflow-hidden position-relative" id="idCardFrontFace">
                     
-                    <!-- Top Header (Light Blue) -->
-                    <div class="d-flex justify-content-between align-items-center px-3 py-3" style="background-color: #2563eb;">
-                        <h4 class="text-white mb-0 fw-bold" style="letter-spacing: 0.5px;">SwimTrackPro</h4>
-                        <div class="bg-white rounded-circle d-flex justify-content-center align-items-center shadow-sm" style="width: 32px; height: 32px;">
-                            <span style="font-size: 1.1rem; line-height: 1; padding-left: 2px;">🏊🏻</span>
+                    <!-- Holographic Foil Sheen Overlay (Reflective Lighting Effect) -->
+                    <div class="id-card-hologram-sheen"></div>
+
+                    <!-- Watermark Waves Background Overlay -->
+                    <div class="id-card-watermark-overlay"></div>
+
+                    <!-- Top Accent Horizon Bar -->
+                    <div class="id-card-top-accent"></div>
+
+                    <!-- Front Top Header -->
+                    <div class="d-flex justify-content-between align-items-center px-3 pt-3 pb-2 position-relative z-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="id-card-brand-icon">
+                                <i class="fa-solid fa-water"></i>
+                            </div>
+                            <div>
+                                <h5 class="font-display text-white mb-0 fw-bold tracking-tight" style="font-size: 1.15rem; line-height: 1;">
+                                    SwimTrackPro
+                                </h5>
+                                <span class="id-card-micro-label">OFFICIAL AQUATIC CREDENTIAL</span>
+                            </div>
+                        </div>
+
+                        <!-- Hologram Security Seal -->
+                        <div class="id-card-security-seal" title="Authentic SwimTrackPro Credential">
+                            <i class="fa-solid fa-certificate text-warning"></i>
+                            <span>AUTHENTIC</span>
                         </div>
                     </div>
-                    
-                    <!-- Middle Body (Dark Blue) -->
-                    <div class="px-3 py-4 d-flex justify-content-between position-relative">
-                        <!-- Left Details -->
-                        <div class="text-white d-flex flex-column" style="width: 55%; z-index: 2;">
-                            <h4 id="idCardName" class="fw-bold mb-2 text-white" style="font-size: 1.3rem; line-height: 1.2;">Name</h4>
-                            
-                            <div class="mb-3">
-                                <small class="d-block text-white-50" style="font-size: 0.7rem;">Title</small>
-                                <span id="idCardTitle" class="fw-semibold text-white" style="font-size: 0.9rem;">...</span>
+
+                    <!-- Gold EMV Chip & Contactless Strip -->
+                    <div class="d-flex align-items-center justify-content-between px-3 py-1 position-relative z-2">
+                        <!-- Detailed Gold Smart Chip Illustration -->
+                        <div class="emv-gold-chip" title="Cryptographically Secured Chip">
+                            <div class="chip-line chip-line-h"></div>
+                            <div class="chip-line chip-line-v"></div>
+                            <div class="chip-pad chip-pad-left"></div>
+                            <div class="chip-pad chip-pad-right"></div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 text-white-50 small">
+                            <!-- Contactless Waves -->
+                            <i class="fa-solid fa-wifi text-info rotate-90" style="font-size: 0.85rem;" title="Contactless Enabled"></i>
+                            <span class="font-monospace text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">CR80 • SECURE</span>
+                        </div>
+                    </div>
+
+                    <!-- Middle Body Details & Photo -->
+                    <div class="px-3 pt-2 pb-1 d-flex justify-content-between align-items-stretch position-relative z-2 flex-grow-1">
+                        
+                        <!-- Left Details (60%) -->
+                        <div class="d-flex flex-column justify-content-between text-white pe-2" style="width: 60%;">
+                            <div>
+                                <div class="id-card-field-group mb-1.5">
+                                    <span class="id-card-caption">CREDENTIAL HOLDER</span>
+                                    <h4 id="idCardName" class="fw-bold mb-0 text-white font-display text-truncate" style="font-size: 1.25rem; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+                                        Loading...
+                                    </h4>
+                                </div>
+
+                                <div class="id-card-field-group mb-1.5">
+                                    <span class="id-card-caption">DISCIPLINE & TITLE</span>
+                                    <span id="idCardTitle" class="fw-semibold text-info d-block text-truncate" style="font-size: 0.82rem;">
+                                        ...
+                                    </span>
+                                </div>
+
+                                <div class="id-card-field-group mb-1.5">
+                                    <span class="id-card-caption">DIGITAL ID NUMBER</span>
+                                    <div class="d-flex align-items-center gap-1.5">
+                                        <span id="idCardNumber" class="fw-bold text-white font-monospace" style="font-size: 0.95rem; letter-spacing: 0.5px;">
+                                            STP0000
+                                        </span>
+                                        <button type="button" class="btn btn-link p-0 text-info text-decoration-none" onclick="copyIdNumber(event)" title="Copy Digital ID" style="font-size: 0.78rem;">
+                                            <i class="fa-regular fa-copy" id="idCardCopyIcon"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
-                            
-                            <div class="mb-3">
-                                <small class="d-block text-white-50" style="font-size: 0.7rem;">ID Number</small>
-                                <span id="idCardNumber" class="fw-semibold text-white" style="font-size: 0.9rem;">STP0000</span>
-                            </div>
-                            
-                            <div class="mt-auto">
-                                <small class="d-block text-white-50" style="font-size: 0.7rem;">Phone</small>
-                                <span id="idCardPhoneFront" class="fw-semibold text-white" style="font-size: 0.9rem; word-break: break-all;">...</span>
+
+                            <div class="id-card-field-group mt-auto pt-1">
+                                <span class="id-card-caption">PRIMARY CONTACT</span>
+                                <span id="idCardPhoneFront" class="fw-semibold text-white font-monospace" style="font-size: 0.8rem;">
+                                    ...
+                                </span>
                             </div>
                         </div>
-                        
-                        <!-- Right Photo & Role -->
-                        <div class="d-flex flex-column align-items-end" style="width: 40%; z-index: 2;">
+
+                        <!-- Right Photo & Role & Signature (40%) -->
+                        <div class="d-flex flex-column align-items-center justify-content-between" style="width: 38%;">
+                            
+                            <!-- Profile Photo Container with Dropdown Trigger -->
                             <div class="dropdown w-100" onclick="event.stopPropagation();">
-                                <div class="bg-white p-1 shadow-sm w-100 position-relative overflow-hidden" style="aspect-ratio: 3/4; cursor: pointer;" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <div id="noPhotoPlaceholder" class="w-100 h-100 justify-content-center align-items-center bg-light text-center border" style="display: flex;">
-                                        <small class="text-muted fw-bold" style="font-size: 0.7rem;">No Profile Pic</small>
+                                <div class="id-card-photo-frame position-relative overflow-hidden shadow" data-bs-toggle="dropdown" aria-expanded="false" title="Click to upload or update photo">
+                                    <div id="noPhotoPlaceholder" class="w-100 h-100 d-flex flex-column justify-content-center align-items-center bg-dark text-center">
+                                        <i class="fa-regular fa-user text-muted fs-4 mb-1"></i>
+                                        <small class="text-muted fw-bold" style="font-size: 0.65rem;">Add Photo</small>
                                     </div>
                                     <img id="idCardPhoto" src="" alt="Photo" class="w-100 h-100" style="object-fit: cover; display: none;">
-                                    <div class="id-card-photo-overlay position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center bg-dark bg-opacity-50 text-white" style="opacity: 0; transition: opacity 0.2s;">
-                                        <i class="fa-solid fa-camera mb-1 fs-5"></i>
+                                    
+                                    <!-- Photo Overlay on Hover -->
+                                    <div class="id-card-photo-hover-overlay">
+                                        <i class="fa-solid fa-camera mb-0.5"></i>
+                                        <span>Update</span>
+                                    </div>
+
+                                    <!-- Corner Verification Check -->
+                                    <div class="id-card-photo-corner-check" title="Verified Badge">
+                                        <i class="fa-solid fa-check"></i>
                                     </div>
                                 </div>
-                                <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="font-size: 0.85rem; z-index: 1055;">
-                                    <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); document.getElementById('idCardPhotoInput').click();"><i class="fa-solid fa-upload me-2 text-primary"></i>Upload Photo</a></li>
-                                    <li><a class="dropdown-item text-danger" id="removePhotoBtn" href="#" onclick="event.preventDefault(); removeIdCardPhoto(this);"><i class="fa-solid fa-trash me-2"></i>Remove Photo</a></li>
+
+                                <ul class="dropdown-menu dropdown-menu-end shadow-lg py-1 border-secondary" style="font-size: 0.82rem; z-index: 1060; background: #0f172a;">
+                                    <li>
+                                        <a class="dropdown-item text-white py-1.5" href="#" onclick="event.preventDefault(); document.getElementById('idCardPhotoInput').click();">
+                                            <i class="fa-solid fa-camera me-2 text-primary"></i> Upload Photo
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item text-danger py-1.5" id="removePhotoBtn" href="#" onclick="event.preventDefault(); removeIdCardPhoto(this);">
+                                            <i class="fa-solid fa-trash me-2"></i> Remove Photo
+                                        </a>
+                                    </li>
                                 </ul>
                             </div>
-                            
-                            <div class="bg-white text-center w-100 mt-2 py-1 shadow-sm rounded-1">
-                                <strong id="idCardRoleBadge" class="text-dark fw-bolder d-block" style="font-size: 0.8rem; letter-spacing: 0.5px;">ROLE</strong>
-                                <div id="idCardSignature" class="text-dark mt-1 px-1 text-truncate" style="font-family: 'Brush Script MT', 'Lucida Handwriting', cursive; font-size: 1.1rem; line-height: 1.2; color: #333;">Signature</div>
+
+                            <!-- Role Pill Badge -->
+                            <div class="w-100 text-center mt-1.5">
+                                <div id="idCardRoleBadge" class="id-card-role-pill">
+                                    MEMBER
+                                </div>
+                            </div>
+
+                            <!-- Holder Signature Box -->
+                            <div class="id-card-signature-box w-100 mt-1">
+                                <div id="idCardSignature" class="id-card-signature-text">Signature</div>
+                                <div class="id-card-signature-line"></div>
+                                <span class="id-card-signature-caption">AUTHORIZED SIGNATURE</span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Bottom QR Section -->
+                    <div class="id-card-bottom-bar px-3 py-2 d-flex align-items-center justify-content-between position-relative z-2">
+                        
+                        <!-- Left Rotated Issuance Timestamp -->
+                        <div class="id-card-timestamp-wrap">
+                            <span class="text-white-50" style="font-size: 0.58rem; letter-spacing: 0.4px;">ISSUED</span>
+                            <span id="idCardTimestamp" class="font-monospace text-white fw-bold" style="font-size: 0.62rem;"></span>
+                        </div>
+
+                        <!-- Center High-Contrast QR Code -->
+                        <div class="id-card-qr-box shadow-sm" title="Scan to verify official credential">
+                            <img id="idCardQRFront" src="" alt="Credential QR" style="width: 82px; height: 82px; display: block;">
+                        </div>
+
+                        <!-- Right Official Round Golden Crest -->
+                        <div class="id-card-gold-seal-badge" title="Official Accreditation Stamp">
+                            <div class="seal-inner">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <span>STP</span>
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- Bottom QR Section (Light Blue) -->
-                    <div class="flex-grow-1 d-flex position-relative justify-content-center align-items-center py-3" style="background-color: #2563eb;">
-                        <!-- Rotated Timestamp -->
-                        <div class="position-absolute text-white" style="left: 12px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; font-size: 0.65rem; white-space: nowrap; opacity: 0.9;">
-                            <span id="idCardTimestamp"></span>
-                        </div>
-                        
-                        <!-- QR Code -->
-                        <div class="bg-white p-2 shadow-sm rounded-2 z-1">
-                            <img id="idCardQRFront" src="" alt="QR" style="width: 110px; height: 110px;">
-                        </div>
-                        
-                        <!-- Corner Logo -->
-                        <div class="position-absolute" style="bottom: 12px; left: 12px;">
-                            <div class="rounded-pill px-2 py-1 shadow d-flex justify-content-center align-items-center" style="background: linear-gradient(135deg, #ffc107, #ff9800); width: 35px; height: 35px;">
-                                <strong class="text-dark" style="font-size: 1rem; line-height: 1;">iD</strong>
-                            </div>
-                        </div>
-                        
-                        <!-- Dropdown Hint -->
-                        <div class="position-absolute w-100 text-center" style="bottom: 5px;">
-                            <small class="text-white-50" style="font-size: 0.65rem;">Tap for Contact Info <i class="fa-solid fa-rotate ms-1"></i></small>
-                        </div>
+
+                    <!-- Micro-Barcode Strip at Base -->
+                    <div class="id-card-barcode-strip px-3 py-1 d-flex align-items-center justify-content-between position-relative z-2">
+                        <span class="font-monospace text-white-50" style="font-size: 0.55rem; letter-spacing: 1px;">||| | |||| || ||| | ||||| ||</span>
+                        <span class="font-monospace text-info" style="font-size: 0.58rem; letter-spacing: 0.5px;">LIVE VERIFIED CREDENTIAL</span>
+                        <span class="text-white-50" style="font-size: 0.58rem;"><i class="fa-solid fa-rotate me-1"></i> Tap to flip</span>
                     </div>
+
                 </div>
-                
-                <!-- Back Side -->
-                <div class="id-card-back card border-0 rounded-4 overflow-hidden" style="background-color: #f8f9fa; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-                    <div class="d-flex justify-content-between align-items-center px-3 py-3" style="background-color: #2563eb;">
-                        <h4 class="text-white mb-0 fw-bold" style="letter-spacing: 0.5px;">Contact Info</h4>
-                        <i class="fa-solid fa-address-card text-white-50 fs-5"></i>
-                    </div>
+
+                <!-- ============================================================= -->
+                <!-- BACK SIDE OF ID CARD                                          -->
+                <!-- ============================================================= -->
+                <div class="id-card-face id-card-back rounded-4 overflow-hidden position-relative" id="idCardBackFace">
                     
-                    <div class="card-body d-flex flex-column p-4">
-                        <div class="mb-4">
-                            <div class="d-flex align-items-center gap-3 mb-4">
-                                <div class="rounded-circle d-flex justify-content-center align-items-center shadow-sm" style="width: 40px; height: 40px; background-color: #e2e8f0; color: #1565c0;">
-                                    <i class="fa-solid fa-phone fs-5"></i>
+                    <!-- Back Hologram Sheen -->
+                    <div class="id-card-hologram-sheen"></div>
+
+                    <!-- Magnetic Stripe -->
+                    <div class="id-card-magstripe position-relative">
+                        <div class="magstripe-hologram-thread"></div>
+                    </div>
+
+                    <!-- Back Card Header -->
+                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom border-white-10 position-relative z-2">
+                        <div class="d-flex align-items-center gap-1.5 text-white">
+                            <i class="fa-solid fa-shield-heart text-danger"></i>
+                            <span class="fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.76rem;">
+                                Emergency & Verification Info
+                            </span>
+                        </div>
+                        <span class="badge bg-secondary text-white-50 font-monospace" style="font-size: 0.62rem;">SECURE BACK</span>
+                    </div>
+
+                    <!-- Contact & Identity Rows -->
+                    <div class="px-3 py-2.5 d-flex flex-column gap-2 position-relative z-2 flex-grow-1">
+                        
+                        <!-- Registered Mobile -->
+                        <div class="id-card-back-item p-2 rounded-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="id-card-back-icon text-primary bg-primary/10">
+                                    <i class="fa-solid fa-phone"></i>
                                 </div>
-                                <div class="flex-grow-1 overflow-hidden">
-                                    <small class="text-muted d-block fw-semibold" style="font-size: 0.75rem;">Phone Number</small>
-                                    <strong id="idCardPhone" class="text-dark fs-6 d-block text-truncate">Not provided</strong>
+                                <div class="min-w-0 flex-grow-1">
+                                    <small class="id-card-caption d-block">REGISTERED MOBILE</small>
+                                    <span id="idCardPhone" class="text-white fw-bold font-monospace text-truncate d-block" style="font-size: 0.84rem;">Not provided</span>
                                 </div>
+                                <a id="idCardPhoneLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Call</a>
                             </div>
-                            
-                            <div class="d-flex align-items-center gap-3 mb-4">
-                                <div class="rounded-circle d-flex justify-content-center align-items-center shadow-sm" style="width: 40px; height: 40px; background-color: #e2e8f0; color: #1565c0;">
-                                    <i class="fa-solid fa-envelope fs-5"></i>
+                        </div>
+
+                        <!-- Registered Email -->
+                        <div class="id-card-back-item p-2 rounded-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="id-card-back-icon text-info bg-info/10">
+                                    <i class="fa-solid fa-envelope"></i>
                                 </div>
-                                <div class="flex-grow-1 overflow-hidden">
-                                    <small class="text-muted d-block fw-semibold" style="font-size: 0.75rem;">Email Address</small>
-                                    <strong id="idCardEmail" class="text-dark fs-6 d-block text-truncate">Not provided</strong>
+                                <div class="min-w-0 flex-grow-1">
+                                    <small class="id-card-caption d-block">REGISTERED EMAIL</small>
+                                    <span id="idCardEmail" class="text-white fw-bold text-truncate d-block" style="font-size: 0.8rem;">Not provided</span>
                                 </div>
+                                <a id="idCardEmailLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Email</a>
                             </div>
-                            
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="rounded-circle d-flex justify-content-center align-items-center shadow-sm flex-shrink-0" style="width: 40px; height: 40px; background-color: #e2e8f0; color: #1565c0;">
-                                    <i class="fa-solid fa-map-location-dot fs-5"></i>
+                        </div>
+
+                        <!-- Address / Training Facility -->
+                        <div class="id-card-back-item p-2 rounded-2">
+                            <div class="d-flex align-items-start gap-2">
+                                <div class="id-card-back-icon text-warning bg-warning/10 mt-0.5">
+                                    <i class="fa-solid fa-location-dot"></i>
                                 </div>
-                                <div class="flex-grow-1 overflow-hidden">
-                                    <small class="text-muted d-block fw-semibold" style="font-size: 0.75rem;">Residential Address</small>
-                                    <strong id="idCardAddress" class="text-dark fs-6 d-block" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3;">Not provided</strong>
+                                <div class="min-w-0 flex-grow-1">
+                                    <small class="id-card-caption d-block">LOCATION / TRAINING FACILITY</small>
+                                    <span id="idCardAddress" class="text-white small fw-semibold d-block text-break" style="font-size: 0.76rem; line-height: 1.25;">Not provided</span>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="mt-auto text-center border-top pt-3">
-                            <p class="text-muted mb-0" style="font-size: 0.7rem;">This card is property of SwimTrackPro.</p>
-                            <p class="text-muted mb-0" style="font-size: 0.7rem;">If found, please return to administration.</p>
-                            <small class="text-primary mt-2 d-inline-block" style="font-size: 0.7rem; cursor: pointer;"><i class="fa-solid fa-rotate ms-1"></i> Tap to flip back</small>
+
+                        <!-- Emergency Contact (Swimmers) -->
+                        <div class="id-card-back-item p-2 rounded-2" id="idCardEmergencyRow" style="display: none;">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="id-card-back-icon text-danger bg-danger/10">
+                                    <i class="fa-solid fa-truck-medical"></i>
+                                </div>
+                                <div class="min-w-0 flex-grow-1">
+                                    <small class="id-card-caption d-block text-danger-emphasis">EMERGENCY CONTACT</small>
+                                    <span id="idCardEmergency" class="text-white fw-bold text-truncate d-block" style="font-size: 0.8rem;">None</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Validity & Status Pill -->
+                        <div class="d-flex align-items-center justify-content-between p-2 rounded-2 mt-auto" style="background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.12);">
+                            <div>
+                                <small class="text-muted d-block" style="font-size: 0.65rem;">VALIDITY PERIOD</small>
+                                <strong class="text-white small" style="font-size: 0.75rem;">2026 - 2027 (Annual)</strong>
+                            </div>
+                            <div class="text-end">
+                                <small class="text-muted d-block" style="font-size: 0.65rem;">ISSUING AUTHORITY</small>
+                                <strong class="text-info small" style="font-size: 0.75rem;">SwimTrackPro Registry</strong>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Terms & Security Disclaimer -->
+                    <div class="px-3 py-2 border-top border-white-10 text-center position-relative z-2" style="background: rgba(0,0,0,0.3);">
+                        <p class="text-muted mb-0" style="font-size: 0.62rem; line-height: 1.25;">
+                            Property of SwimTrackPro Aquatic Systems. Unauthorized duplication is strictly prohibited.
+                        </p>
+                        <p class="text-muted mb-0" style="font-size: 0.62rem; line-height: 1.25;">
+                            If found, return to administration or contact info@swimtrackpro.com.
+                        </p>
+                        <div class="mt-1 d-flex align-items-center justify-content-center gap-1 text-primary cursor-pointer" style="font-size: 0.68rem;" onclick="flipCardTo('front')">
+                            <i class="fa-solid fa-rotate-left"></i> <span>Tap to flip back</span>
                         </div>
                     </div>
+
                 </div>
-                
+
             </div>
         </div>
-        
-      </div>
-      
-      <!-- Close button below card -->
-      <div class="text-center pb-4" style="pointer-events: auto;">
-          <button type="button" class="btn btn-light rounded-circle shadow" data-bs-dismiss="modal" style="width: 48px; height: 48px; opacity: 0.9;">
-              <i class="fa-solid fa-xmark fs-5 text-dark"></i>
-          </button>
+
+        <!-- Action Toolbar Below Card -->
+        <div class="id-card-action-bar w-100 mt-3 pt-2 d-flex flex-wrap align-items-center justify-content-center gap-2">
+            
+            <!-- Flip Button -->
+            <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 py-1.5" onclick="toggleCardFlip(event)" title="Flip between Front and Back">
+                <i class="fa-solid fa-rotate me-1 text-primary"></i> Flip Card
+            </button>
+
+            <!-- Download PNG Image -->
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 py-1.5 fw-semibold shadow" id="downloadIdCardBtn" onclick="downloadIdCardImage()" title="Download High-Resolution PNG">
+                <i class="fa-solid fa-download me-1"></i> Download PNG
+            </button>
+
+            <!-- Print Card -->
+            <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 py-1.5" onclick="printIdCard()" title="Print Physical Card">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </button>
+
+            <!-- Copy ID Number -->
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1.5 text-white" onclick="copyIdNumber(event)" title="Copy Digital ID to clipboard">
+                <i class="fa-regular fa-copy me-1 text-info"></i> <span id="copyBtnLabel">Copy ID</span>
+            </button>
+        </div>
+
       </div>
 
     </div>
   </div>
 </div>
-<!-- Hidden file input -->
-<input type="file" id="idCardPhotoInput" class="d-none" accept="image/*" onchange="openCropper(this)">
 
-<!-- Crop Modal -->
-<div class="modal fade" id="cropModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title text-dark">Crop Image</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Hidden File Input for Photo Upload -->
+<input type="file" id="idCardPhotoInput" class="d-none" accept="image/jpeg,image/png,image/webp,image/jpg" onchange="openCropper(this)">
+
+<!-- Enhanced Modern Dark Crop Modal -->
+<div class="modal fade" id="cropModal" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+    <div class="modal-content border-secondary shadow-2xl" style="background: #0f172a;">
+      
+      <div class="modal-header border-white-10 py-2.5">
+        <h6 class="modal-title text-white fw-bold mb-0">
+            <i class="fa-solid fa-crop-simple text-primary me-2"></i> Adjust & Crop Profile Photo
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body p-0 bg-dark" style="height: 400px; display: flex; justify-content: center; align-items: center;">
+
+      <div class="modal-body p-0 bg-black position-relative" style="height: 380px; display: flex; justify-content: center; align-items: center; overflow: hidden;">
         <img id="cropImage" src="" style="max-width: 100%; max-height: 100%; display: block;">
       </div>
-      <div class="modal-footer d-flex justify-content-between">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" onclick="saveCroppedPhoto()">Save/Upload</button>
+
+      <!-- Cropper Toolbar Controls -->
+      <div class="px-3 py-2 bg-dark d-flex align-items-center justify-content-center gap-2 border-top border-white-10">
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2.5" onclick="cropper && cropper.rotate(-90)" title="Rotate Left">
+            <i class="fa-solid fa-rotate-left"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2.5" onclick="cropper && cropper.rotate(90)" title="Rotate Right">
+            <i class="fa-solid fa-rotate-right"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2.5" onclick="cropper && cropper.zoom(0.1)" title="Zoom In">
+            <i class="fa-solid fa-magnifying-glass-plus"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2.5" onclick="cropper && cropper.zoom(-0.1)" title="Zoom Out">
+            <i class="fa-solid fa-magnifying-glass-minus"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 text-white" onclick="cropper && cropper.reset()" title="Reset">
+            <i class="fa-solid fa-arrow-rotate-left"></i> Reset
+        </button>
       </div>
+
+      <div class="modal-footer border-white-10 py-2.5 d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold shadow" onclick="saveCroppedPhoto()">
+            <i class="fa-solid fa-cloud-arrow-up me-1.5"></i> Save & Apply
+        </button>
+      </div>
+
     </div>
   </div>
 </div>
 
+<!-- ============================================================= -->
+<!-- ID Card Modal Styles                                          -->
+<!-- ============================================================= -->
 <style>
-/* ID Card Flip Animation */
-.id-card-flip-container {
-    perspective: 1000px;
-    width: 320px;
-    height: 520px;
-    cursor: pointer;
+/* Modal Container Styling */
+.id-card-modal-content {
+    background: rgba(10, 15, 29, 0.94) !important;
+    backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(56, 189, 248, 0.25) !important;
+    border-radius: 24px;
+    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 40px rgba(56, 189, 248, 0.2) !important;
 }
-.id-card-flip-container.flipped .id-card-flipper {
-    transform: rotateY(180deg);
+
+/* Header & Toggle */
+.pulse-status-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #10b981;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 8px #10b981;
+    animation: pulseDot 2s infinite ease-in-out;
+}
+@keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.6; }
+}
+
+.id-card-toggle-group {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.id-card-toggle-group .btn {
+    color: #94a3b8;
+    border: none;
+    font-size: 0.72rem;
+    transition: all 0.2s ease;
+}
+.id-card-toggle-group .btn.active {
+    background: #0ea5e9;
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.4);
+}
+
+/* 3D Flip Mechanics */
+.id-card-flip-container {
+    perspective: 1200px;
+    width: 340px;
+    height: 535px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s ease;
+}
+@media (max-width: 380px) {
+    .id-card-flip-container {
+        width: 310px;
+        height: 495px;
+    }
+}
+.id-card-flip-container:hover {
+    transform: translateY(-2px);
 }
 .id-card-flipper {
-    transition: 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+    transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-style: preserve-3d;
     position: relative;
     width: 100%;
     height: 100%;
 }
-.id-card-front, .id-card-back {
+.id-card-flip-container.flipped .id-card-flipper {
+    transform: rotateY(180deg);
+}
+.id-card-face {
     backface-visibility: hidden;
     position: absolute;
     top: 0;
@@ -209,129 +500,670 @@
     height: 100%;
     display: flex;
     flex-direction: column;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.2);
+    overflow: hidden;
 }
+
+/* Card Front Styling */
 .id-card-front {
+    background: linear-gradient(145deg, #07192f 0%, #0d3868 45%, #0284c7 100%);
     z-index: 2;
     transform: rotateY(0deg);
 }
+/* Role specific color adaptations */
+.id-card-front.role-coach {
+    background: linear-gradient(145deg, #091a33 0%, #173b75 45%, #1d4ed8 100%);
+}
+.id-card-front.role-admin {
+    background: linear-gradient(145deg, #0a0a0f 0%, #1e1b4b 50%, #4338ca 100%);
+}
+.id-card-front.role-athlete {
+    background: linear-gradient(145deg, #041e30 0%, #0369a1 50%, #0ea5e9 100%);
+}
+
 .id-card-back {
+    background: linear-gradient(145deg, #0a1120 0%, #0f172a 60%, #1e293b 100%);
     transform: rotateY(180deg);
 }
-.id-card-photo-overlay:hover {
-    opacity: 1 !important;
+
+/* Hologram Sheen Layer */
+.id-card-hologram-sheen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        125deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.04) 25%,
+        rgba(56, 189, 248, 0.18) 45%,
+        rgba(236, 72, 153, 0.12) 60%,
+        rgba(255, 255, 255, 0) 80%
+    );
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.8;
+    mix-blend-mode: overlay;
+    transition: opacity 0.3s ease;
 }
-#idCardModal .modal-backdrop {
-    background-color: rgba(0,0,0,0.85);
-    backdrop-filter: blur(8px);
+.id-card-flip-container:hover .id-card-hologram-sheen {
+    opacity: 1;
+}
+
+/* Watermark Wave Background */
+.id-card-watermark-overlay {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle at 100% 0%, rgba(56, 189, 248, 0.15) 0%, transparent 50%),
+                      radial-gradient(circle at 0% 100%, rgba(2, 132, 199, 0.2) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Top Accent Line */
+.id-card-top-accent {
+    height: 4px;
+    width: 100%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
+    position: relative;
+    z-index: 4;
+}
+
+/* Brand Icon */
+.id-card-brand-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #38bdf8;
+    font-size: 1rem;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}
+
+.id-card-micro-label {
+    display: block;
+    font-size: 0.56rem;
+    letter-spacing: 0.8px;
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 700;
+}
+
+/* Hologram Security Seal */
+.id-card-security-seal {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 215, 0, 0.5);
+    padding: 0.2rem 0.5rem;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.6rem;
+    color: #fef08a;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    box-shadow: 0 0 12px rgba(234, 179, 8, 0.25);
+}
+
+/* Gold EMV Smart Chip */
+.emv-gold-chip {
+    width: 42px;
+    height: 32px;
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+    border-radius: 6px;
+    border: 1px solid #78350f;
+    position: relative;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.6), 0 2px 5px rgba(0,0,0,0.4);
+    overflow: hidden;
+}
+.chip-line-h {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: #92400e;
+}
+.chip-line-v {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 45%;
+    width: 1px;
+    background: #92400e;
+}
+.chip-pad {
+    position: absolute;
+    width: 12px;
+    height: 14px;
+    border: 1px solid #92400e;
+    border-radius: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+.chip-pad-left { left: 4px; }
+.chip-pad-right { right: 4px; }
+
+/* Captions and Data */
+.id-card-caption {
+    font-size: 0.56rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.6);
+    letter-spacing: 0.6px;
+    display: block;
+    margin-bottom: 0.1rem;
+}
+
+/* Photo Frame */
+.id-card-photo-frame {
+    width: 100%;
+    aspect-ratio: 3/4;
+    border-radius: 10px;
+    border: 2px solid rgba(56, 189, 248, 0.6);
+    background: #090d16;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+}
+.id-card-photo-frame:hover {
+    border-color: #38bdf8;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+}
+.id-card-photo-hover-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.id-card-photo-frame:hover .id-card-photo-hover-overlay {
+    opacity: 1;
+}
+.id-card-photo-corner-check {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    background: #10b981;
+    color: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    box-shadow: 0 0 6px #10b981;
+}
+
+/* Role Pill */
+.id-card-role-pill {
+    background: #fff;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 0.72rem;
+    letter-spacing: 0.8px;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+/* Signature */
+.id-card-signature-box {
+    text-align: center;
+}
+.id-card-signature-text {
+    font-family: 'Brush Script MT', 'Lucida Handwriting', cursive;
+    font-size: 1.15rem;
+    color: #fff;
+    line-height: 1.1;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.id-card-signature-line {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.35);
+    width: 85%;
+    margin: 2px auto 3px auto;
+}
+.id-card-signature-caption {
+    font-size: 0.5rem;
+    color: rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.6px;
+    display: block;
+}
+
+/* Bottom Bar & QR */
+.id-card-bottom-bar {
+    background: rgba(0, 0, 0, 0.35);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.id-card-timestamp-wrap {
+    display: flex;
+    flex-direction: column;
+}
+.id-card-qr-box {
+    background: #fff;
+    padding: 4px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+}
+.id-card-gold-seal-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fde047 0%, #ca8a04 100%);
+    border: 2px solid #fef08a;
+    box-shadow: 0 0 12px rgba(202, 138, 4, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.seal-inner {
+    text-align: center;
+    color: #713f12;
+    font-size: 0.65rem;
+    font-weight: 900;
+    line-height: 1;
+}
+.seal-inner i {
+    font-size: 0.9rem;
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* Barcode Strip */
+.id-card-barcode-strip {
+    background: rgba(0, 0, 0, 0.5);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Back Magnetic Stripe */
+.id-card-magstripe {
+    width: 100%;
+    height: 42px;
+    background: #111827;
+    margin-top: 18px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    align-items: center;
+}
+.magstripe-hologram-thread {
+    width: 100%;
+    height: 6px;
+    background: linear-gradient(90deg, #38bdf8, #ec4899, #eab308, #38bdf8);
+    opacity: 0.7;
+}
+
+/* Back Items */
+.id-card-back-item {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background 0.2s ease;
+}
+.id-card-back-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+.id-card-back-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+}
+
+/* Action Bar */
+.id-card-action-bar {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Print CSS */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #idCardFrontFace, #idCardFrontFace * {
+        visibility: visible;
+    }
+    #idCardFrontFace {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 3.375in !important;
+        height: 2.125in !important;
+        border-radius: 8px !important;
+        box-shadow: none !important;
+    }
 }
 </style>
 
+<!-- ============================================================= -->
+<!-- ID Card Logic & Event Handlers                                -->
+<!-- ============================================================= -->
 <script>
-function showMyIdCard() {
-    // Show loading state
-    document.getElementById('idCardName').innerText = 'Loading...';
-    document.getElementById('idCardTitle').innerText = '...';
-    document.getElementById('idCardNumber').innerText = '...';
-    document.getElementById('idCardPhoneFront').innerText = '...';
-    document.getElementById('idCardPhone').innerText = '...';
-    document.getElementById('idCardEmail').innerText = '...';
-    document.getElementById('idCardAddress').innerText = '...';
-    document.getElementById('idCardSignature').innerText = '...';
+let cropper = null;
+let currentIdCardData = null;
+
+// Toggle 3D Flip
+function toggleCardFlip(e) {
+    if (e) {
+        // Prevent flipping when clicking photo dropdown or buttons
+        if (e.target.closest('.dropdown') || e.target.closest('button') || e.target.closest('a')) {
+            return;
+        }
+    }
+    const container = document.getElementById('idCardFlipContainer');
+    if (!container) return;
+    container.classList.toggle('flipped');
+    syncTabsWithFlip(container.classList.contains('flipped'));
+}
+
+function flipCardTo(side) {
+    const container = document.getElementById('idCardFlipContainer');
+    if (!container) return;
+    if (side === 'front') {
+        container.classList.remove('flipped');
+        syncTabsWithFlip(false);
+    } else {
+        container.classList.add('flipped');
+        syncTabsWithFlip(true);
+    }
+}
+
+function syncTabsWithFlip(isFlipped) {
+    const tabFront = document.getElementById('cardTabFront');
+    const tabBack = document.getElementById('cardTabBack');
+    if (!tabFront || !tabBack) return;
+    if (isFlipped) {
+        tabFront.classList.remove('active');
+        tabBack.classList.add('active');
+    } else {
+        tabFront.classList.add('active');
+        tabBack.classList.remove('active');
+    }
+}
+
+// Copy ID Number Helper
+function copyIdNumber(e) {
+    if (e) e.stopPropagation();
+    const idEl = document.getElementById('idCardNumber');
+    if (!idEl) return;
+    const text = idEl.innerText.trim();
+    navigator.clipboard.writeText(text).then(() => {
+        const copyIcon = document.getElementById('idCardCopyIcon');
+        const copyBtnLabel = document.getElementById('copyBtnLabel');
+        if (copyIcon) copyIcon.className = 'fa-solid fa-check text-success';
+        if (copyBtnLabel) copyBtnLabel.innerText = 'Copied!';
+        setTimeout(() => {
+            if (copyIcon) copyIcon.className = 'fa-regular fa-copy';
+            if (copyBtnLabel) copyBtnLabel.innerText = 'Copy ID';
+        }, 2200);
+    }).catch(err => console.error('Copy ID failed:', err));
+}
+
+// High-Resolution PNG Download using html2canvas
+function downloadIdCardImage() {
+    const downloadBtn = document.getElementById('downloadIdCardBtn');
+    const container = document.getElementById('idCardFlipContainer');
+    if (!container) return;
     
-    // Set timestamp
-    const now = new Date();
-    document.getElementById('idCardTimestamp').innerText = now.toLocaleString('en-US', {
-        month: 'short', day: 'numeric', year: 'numeric',
-        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    // Choose active visible face
+    const isBack = container.classList.contains('flipped');
+    const targetElement = isBack ? document.getElementById('idCardBackFace') : document.getElementById('idCardFrontFace');
+    if (!targetElement) return;
+
+    const originalBtnHtml = downloadBtn ? downloadBtn.innerHTML : '';
+    if (downloadBtn) {
+        downloadBtn.disabled = true;
+        downloadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Generating PNG...';
+    }
+
+    if (typeof html2canvas === 'undefined') {
+        alert('Image generator is initializing. Please try again in 2 seconds.');
+        if (downloadBtn) {
+            downloadBtn.disabled = false;
+            downloadBtn.innerHTML = originalBtnHtml;
+        }
+        return;
+    }
+
+    html2canvas(targetElement, {
+        scale: 2.5, // 2.5x retina clarity
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: null
+    }).then(canvas => {
+        const link = document.createElement('a');
+        const idNum = (currentIdCardData && currentIdCardData.id_number) ? currentIdCardData.id_number : 'SwimTrackPro';
+        const sideSuffix = isBack ? 'Back' : 'Front';
+        link.download = `SwimTrackPro_ID_${idNum}_${sideSuffix}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        if (downloadBtn) {
+            downloadBtn.disabled = false;
+            downloadBtn.innerHTML = '<i class="fa-solid fa-check me-1"></i> Downloaded!';
+            setTimeout(() => {
+                downloadBtn.innerHTML = originalBtnHtml;
+            }, 2500);
+        }
+    }).catch(err => {
+        console.error('Download error:', err);
+        alert('Could not generate ID card image. You can use Print ID or take a screenshot.');
+        if (downloadBtn) {
+            downloadBtn.disabled = false;
+            downloadBtn.innerHTML = originalBtnHtml;
+        }
     });
-    
-    const flipContainer = document.querySelector('.id-card-flip-container');
-    if (flipContainer) flipContainer.classList.remove('flipped');
-    
-    // Add timestamp to prevent browser from caching stale API responses
+}
+
+// Print ID Card
+function printIdCard() {
+    window.print();
+}
+
+// Main Function to Fetch & Display ID Card
+function showMyIdCard() {
+    // Show placeholder loading state
+    const nameEl = document.getElementById('idCardName');
+    const titleEl = document.getElementById('idCardTitle');
+    const idEl = document.getElementById('idCardNumber');
+    const phoneFrontEl = document.getElementById('idCardPhoneFront');
+    const phoneEl = document.getElementById('idCardPhone');
+    const emailEl = document.getElementById('idCardEmail');
+    const addressEl = document.getElementById('idCardAddress');
+    const sigEl = document.getElementById('idCardSignature');
+    const timestampEl = document.getElementById('idCardTimestamp');
+
+    if (nameEl) nameEl.innerText = 'Loading...';
+    if (titleEl) titleEl.innerText = 'Retrieving credential...';
+    if (idEl) idEl.innerText = '...';
+    if (phoneFrontEl) phoneFrontEl.innerText = '...';
+    if (phoneEl) phoneEl.innerText = '...';
+    if (emailEl) emailEl.innerText = '...';
+    if (addressEl) addressEl.innerText = '...';
+    if (sigEl) sigEl.innerText = '...';
+
+    // Set Live Issuance Timestamp
+    const now = new Date();
+    if (timestampEl) {
+        timestampEl.innerText = now.toLocaleString('en-US', {
+            month: 'short', day: 'numeric', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    // Reset card to Front
+    flipCardTo('front');
+
     const cacheBuster = new Date().getTime();
-    
     fetch('/api/my_id_card?t=' + cacheBuster)
-        .then(response => response.json())
+        .then(res => res.json())
         .then(data => {
             if (data.error) {
                 alert("Please log in to view your ID card.");
                 return;
             }
-            
-            const name = data.name || 'Unknown';
-            document.getElementById('idCardName').innerText = name;
-            
-            // Generate a simple first initial + last name for signature if there's space
+
+            currentIdCardData = data;
+            const name = data.name || 'Member';
+            if (nameEl) nameEl.innerText = name;
+
+            // Generate authentic signature string
             let signatureName = name;
-            const nameParts = name.split(' ');
+            const nameParts = name.trim().split(' ');
             if (nameParts.length > 1) {
                 signatureName = nameParts[0].charAt(0) + '. ' + nameParts.slice(1).join(' ');
             }
-            document.getElementById('idCardSignature').innerText = signatureName;
-            
-            // Format title
-            let title = data.title || 'Member';
-            title = title.replace('SwimTrackPro ', '');
-            document.getElementById('idCardTitle').innerText = title;
-            
-            // Role badge from ID number
-            const idNum = data.id_number || 'STP0000';
-            document.getElementById('idCardNumber').innerText = idNum;
-            
+            if (sigEl) sigEl.innerText = signatureName;
+
+            // Title formatting
+            let title = data.title || 'Official Member';
+            title = title.replace(/^SwimTrackPro\s+/i, '');
+            if (titleEl) titleEl.innerText = title;
+
+            // ID Number & Role Badge
+            const idNum = data.id_number || 'STPS0001';
+            if (idEl) idEl.innerText = idNum;
+
             let badgeText = 'MEMBER';
-            if (idNum.includes('STPC')) badgeText = 'COACH';
-            else if (idNum.includes('STPA')) badgeText = 'ADMIN';
-            else if (idNum.includes('STPS')) badgeText = 'STUDENT';
-            document.getElementById('idCardRoleBadge').innerText = badgeText;
+            let roleClass = 'role-athlete';
+            if (idNum.includes('STPC')) {
+                badgeText = 'COACH';
+                roleClass = 'role-coach';
+            } else if (idNum.includes('STPA')) {
+                badgeText = 'SUPER ADMIN';
+                roleClass = 'role-admin';
+            } else if (idNum.includes('STPS')) {
+                badgeText = 'ATHLETE';
+                roleClass = 'role-athlete';
+            }
             
-            document.getElementById('idCardPhoneFront').innerText = data.phone || 'N/A';
-            document.getElementById('idCardPhone').innerText = data.phone || 'Not provided';
-            document.getElementById('idCardEmail').innerText = data.email || 'Not provided';
-            document.getElementById('idCardAddress').innerText = data.address || 'Not provided';
+            const badgeEl = document.getElementById('idCardRoleBadge');
+            if (badgeEl) badgeEl.innerText = badgeText;
+
+            // Apply role class to card faces
+            const frontFace = document.getElementById('idCardFrontFace');
+            if (frontFace) {
+                frontFace.classList.remove('role-coach', 'role-admin', 'role-athlete');
+                frontFace.classList.add(roleClass);
+            }
+
+            // Contact Info
+            const phoneVal = data.phone || 'Not provided';
+            if (phoneFrontEl) phoneFrontEl.innerText = phoneVal;
+            if (phoneEl) phoneEl.innerText = phoneVal;
             
+            const phoneLink = document.getElementById('idCardPhoneLink');
+            if (phoneLink) {
+                if (data.phone) {
+                    phoneLink.href = 'tel:' + data.phone;
+                    phoneLink.style.display = 'inline-block';
+                } else {
+                    phoneLink.style.display = 'none';
+                }
+            }
+
+            const emailVal = data.email || 'Not provided';
+            if (emailEl) emailEl.innerText = emailVal;
+            const emailLink = document.getElementById('idCardEmailLink');
+            if (emailLink) {
+                if (data.email) {
+                    emailLink.href = 'mailto:' + data.email;
+                    emailLink.style.display = 'inline-block';
+                } else {
+                    emailLink.style.display = 'none';
+                }
+            }
+
+            if (addressEl) addressEl.innerText = data.address || data.facility || 'Official Aquatic Center';
+
+            // Emergency contact row for Swimmer
+            const emergencyRow = document.getElementById('idCardEmergencyRow');
+            const emergencyEl = document.getElementById('idCardEmergency');
+            if (emergencyRow && emergencyEl) {
+                if (data.emergency) {
+                    emergencyEl.innerText = data.emergency;
+                    emergencyRow.style.display = 'block';
+                } else {
+                    emergencyRow.style.display = 'none';
+                }
+            }
+
+            // Photo Management
             const photoEl = document.getElementById('idCardPhoto');
             const placeholderEl = document.getElementById('noPhotoPlaceholder');
             const removeBtn = document.getElementById('removePhotoBtn');
-            
+
             if (data.photo) {
-                // Add timestamp to image src to bust image cache
-                photoEl.src = data.photo + '?t=' + cacheBuster;
-                photoEl.style.display = 'block';
-                placeholderEl.style.display = 'none';
-                removeBtn.style.display = 'block';
+                if (photoEl) {
+                    photoEl.src = data.photo + '?t=' + cacheBuster;
+                    photoEl.style.display = 'block';
+                }
+                if (placeholderEl) placeholderEl.style.display = 'none';
+                if (removeBtn) removeBtn.style.display = 'block';
             } else {
-                photoEl.style.display = 'none';
-                placeholderEl.style.display = 'flex';
-                removeBtn.style.display = 'none';
+                if (photoEl) photoEl.style.display = 'none';
+                if (placeholderEl) placeholderEl.style.display = 'flex';
+                if (removeBtn) removeBtn.style.display = 'none';
             }
-            
-            // QR Code API
-            document.getElementById('idCardQRFront').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=SwimTrackProID:${idNum}`;
-            
-            const idModal = new bootstrap.Modal(document.getElementById('idCardModal'));
-            idModal.show();
+
+            // Scannable QR Code pointing to live public verification link
+            const qrImg = document.getElementById('idCardQRFront');
+            if (qrImg) {
+                const verifyUrl = `${window.location.origin}/verify_id?id=${encodeURIComponent(idNum)}`;
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(verifyUrl)}`;
+            }
+
+            // Show Bootstrap Modal
+            const modalEl = document.getElementById('idCardModal');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                const idModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                idModal.show();
+            }
         })
-        .catch(error => {
-            console.error('Error fetching ID card details:', error);
-            alert("Could not load ID card details at this time.");
+        .catch(err => {
+            console.error('Error fetching ID card:', err);
+            alert("Could not load ID card details at this time. Please check your connection.");
         });
 }
 
-let cropper;
-
+// -------------------------------------------------------------
+// Photo Cropper Logic
+// -------------------------------------------------------------
 function openCropper(input) {
     if (!input.files || input.files.length === 0) return;
     const file = input.files[0];
     const reader = new FileReader();
+
     reader.onload = function(e) {
         const cropImage = document.getElementById('cropImage');
+        if (!cropImage) return;
         cropImage.src = e.target.result;
-        
-        const cropModal = new bootstrap.Modal(document.getElementById('cropModal'));
+
+        const cropModalEl = document.getElementById('cropModal');
+        if (!cropModalEl) return;
+        const cropModal = bootstrap.Modal.getOrCreateInstance(cropModalEl);
         cropModal.show();
-        
-        document.getElementById('cropModal').addEventListener('shown.bs.modal', function () {
+
+        cropModalEl.addEventListener('shown.bs.modal', function() {
             if (cropper) cropper.destroy();
             cropper = new Cropper(cropImage, {
                 aspectRatio: 3 / 4,
@@ -340,8 +1172,8 @@ function openCropper(input) {
                 background: false
             });
         }, { once: true });
-        
-        document.getElementById('cropModal').addEventListener('hidden.bs.modal', function () {
+
+        cropModalEl.addEventListener('hidden.bs.modal', function() {
             if (cropper) {
                 cropper.destroy();
                 cropper = null;
@@ -349,54 +1181,66 @@ function openCropper(input) {
             input.value = '';
         }, { once: true });
     };
+
     reader.readAsDataURL(file);
 }
 
 function saveCroppedPhoto() {
     if (!cropper) return;
-    
-    // Show loading on save button
     const saveBtn = document.querySelector('#cropModal .btn-primary');
-    const originalText = saveBtn.innerHTML;
-    saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Uploading...';
-    saveBtn.disabled = true;
-    
+    const originalText = saveBtn ? saveBtn.innerHTML : '';
+    if (saveBtn) {
+        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading...';
+        saveBtn.disabled = true;
+    }
+
     cropper.getCroppedCanvas({
         width: 600,
         height: 800
-    }).toBlob(function (blob) {
+    }).toBlob(function(blob) {
         const formData = new FormData();
-        // Since we have a blob, we must append a filename
         formData.append('profile_pic', blob, 'profile_cropped.png');
-        
+
         fetch('/api/upload_id_card_photo', {
             method: 'POST',
             body: formData
         })
-        .then(response => response.json())
+        .then(res => res.json())
         .then(data => {
-            saveBtn.innerHTML = originalText;
-            saveBtn.disabled = false;
-            
+            if (saveBtn) {
+                saveBtn.innerHTML = originalText;
+                saveBtn.disabled = false;
+            }
+
             if (data.success) {
                 const cropModalEl = document.getElementById('cropModal');
-                const cropModal = bootstrap.Modal.getInstance(cropModalEl);
-                cropModal.hide();
-                
-                const uploadCacheBuster = new Date().getTime();
-                document.getElementById('idCardPhoto').src = data.photo + '?t=' + uploadCacheBuster;
-                document.getElementById('idCardPhoto').style.display = 'block';
-                document.getElementById('noPhotoPlaceholder').style.display = 'none';
-                document.getElementById('removePhotoBtn').style.display = 'block';
+                if (cropModalEl) {
+                    const cropModalInstance = bootstrap.Modal.getInstance(cropModalEl);
+                    if (cropModalInstance) cropModalInstance.hide();
+                }
+
+                const uploadBuster = new Date().getTime();
+                const photoEl = document.getElementById('idCardPhoto');
+                const placeholderEl = document.getElementById('noPhotoPlaceholder');
+                const removeBtn = document.getElementById('removePhotoBtn');
+
+                if (photoEl) {
+                    photoEl.src = data.photo + '?t=' + uploadBuster;
+                    photoEl.style.display = 'block';
+                }
+                if (placeholderEl) placeholderEl.style.display = 'none';
+                if (removeBtn) removeBtn.style.display = 'block';
             } else {
-                alert(data.error || "Failed to upload photo");
+                alert(data.error || "Failed to upload photo.");
             }
         })
         .catch(err => {
-            console.error(err);
-            saveBtn.innerHTML = originalText;
-            saveBtn.disabled = false;
-            alert("An error occurred during upload.");
+            console.error('Photo upload error:', err);
+            if (saveBtn) {
+                saveBtn.innerHTML = originalText;
+                saveBtn.disabled = false;
+            }
+            alert("An error occurred during photo upload.");
         });
     }, 'image/png');
 }
@@ -405,10 +1249,10 @@ function removeIdCardPhoto(elem) {
     if (elem.dataset.confirmed !== 'true') {
         elem.dataset.confirmed = 'true';
         if (!elem.dataset.originalHtml) elem.dataset.originalHtml = elem.innerHTML;
-        elem.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-2"></i>Confirm';
+        elem.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1.5"></i> Confirm Delete';
         elem.classList.remove('text-danger');
         elem.classList.add('text-warning');
-        
+
         clearTimeout(elem.resetTimer);
         elem.resetTimer = setTimeout(() => {
             if (elem.dataset.confirmed === 'true') {
@@ -420,40 +1264,37 @@ function removeIdCardPhoto(elem) {
         }, 3000);
         return;
     }
-    
+
     elem.style.pointerEvents = 'none';
-    elem.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>...';
-    
-    document.getElementById('idCardPhoto').style.opacity = '0.5';
-    
+    elem.innerHTML = '<span class="spinner-border spinner-border-sm me-1.5"></span>Removing...';
+
+    const photoEl = document.getElementById('idCardPhoto');
+    if (photoEl) photoEl.style.opacity = '0.5';
+
     fetch('/api/remove_id_card_photo', {
         method: 'POST'
     })
-    .then(response => response.json())
+    .then(res => res.json())
     .then(data => {
-        document.getElementById('idCardPhoto').style.opacity = '1';
+        if (photoEl) photoEl.style.opacity = '1';
         if (data.success) {
-            document.getElementById('idCardPhoto').style.display = 'none';
-            document.getElementById('noPhotoPlaceholder').style.display = 'flex';
-            elem.style.pointerEvents = '';
-            elem.dataset.confirmed = 'false';
-            elem.innerHTML = elem.dataset.originalHtml;
-            elem.classList.remove('text-warning');
-            elem.classList.add('text-danger');
+            if (photoEl) photoEl.style.display = 'none';
+            const placeholderEl = document.getElementById('noPhotoPlaceholder');
+            if (placeholderEl) placeholderEl.style.display = 'flex';
             elem.style.display = 'none';
         } else {
-            alert(data.error || "Failed to remove photo");
-            elem.style.pointerEvents = '';
-            elem.dataset.confirmed = 'false';
-            elem.innerHTML = elem.dataset.originalHtml;
-            elem.classList.remove('text-warning');
-            elem.classList.add('text-danger');
+            alert(data.error || "Failed to remove photo.");
         }
+        elem.style.pointerEvents = '';
+        elem.dataset.confirmed = 'false';
+        elem.innerHTML = elem.dataset.originalHtml;
+        elem.classList.remove('text-warning');
+        elem.classList.add('text-danger');
     })
     .catch(err => {
-        console.error("Error removing photo:", err);
+        console.error('Photo removal error:', err);
         alert("Failed to remove photo.");
-        document.getElementById('idCardPhoto').style.opacity = '1';
+        if (photoEl) photoEl.style.opacity = '1';
         elem.style.pointerEvents = '';
         elem.dataset.confirmed = 'false';
         elem.innerHTML = elem.dataset.originalHtml;
