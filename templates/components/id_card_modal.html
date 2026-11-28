@@ -49,7 +49,7 @@
                 <!-- ============================================================= -->
                 <!-- FRONT SIDE OF ID CARD                                         -->
                 <!-- ============================================================= -->
-                <div class="id-card-face id-card-front rounded-4 overflow-hidden position-relative" id="idCardFrontFace">
+                <div class="id-card-face id-card-front rounded-4 overflow-hidden" id="idCardFrontFace">
                     
                     <!-- Holographic Foil Sheen Overlay (Reflective Lighting Effect) -->
                     <div class="id-card-hologram-sheen"></div>
@@ -70,32 +70,21 @@
                                 <h5 class="font-display text-white mb-0 fw-bold tracking-tight" style="font-size: 1.15rem; line-height: 1;">
                                     SwimTrackPro
                                 </h5>
-                                <span class="id-card-micro-label">OFFICIAL AQUATIC CREDENTIAL</span>
+                                <span class="id-card-micro-label">OFFICIAL AQUATIC ID</span>
                             </div>
                         </div>
 
-                        <!-- Hologram Security Seal -->
-                        <div class="id-card-security-seal" title="Authentic SwimTrackPro Credential">
-                            <i class="fa-solid fa-certificate text-warning"></i>
-                            <span>AUTHENTIC</span>
+                        <!-- Role Badge in Top-Right Header -->
+                        <div class="d-flex align-items-center">
+                            <div id="idCardRoleBadge" class="id-card-role-pill">
+                                MEMBER
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Gold EMV Chip & Contactless Strip -->
-                    <div class="d-flex align-items-center justify-content-between px-3 py-1 position-relative z-2">
-                        <!-- Detailed Gold Smart Chip Illustration -->
-                        <div class="emv-gold-chip" title="Cryptographically Secured Chip">
-                            <div class="chip-line chip-line-h"></div>
-                            <div class="chip-line chip-line-v"></div>
-                            <div class="chip-pad chip-pad-left"></div>
-                            <div class="chip-pad chip-pad-right"></div>
-                        </div>
-
-                        <div class="d-flex align-items-center gap-2 text-white-50 small">
-                            <!-- Contactless Waves -->
-                            <i class="fa-solid fa-wifi text-info rotate-90" style="font-size: 0.85rem;" title="Contactless Enabled"></i>
-                            <span class="font-monospace text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">CR80 • SECURE</span>
-                        </div>
+                    <!-- Sports Credential Accent Line -->
+                    <div class="px-3 py-1 position-relative z-2">
+                        <div class="id-card-divider-line"></div>
                     </div>
 
                     <!-- Middle Body Details & Photo -->
@@ -104,21 +93,21 @@
                         <!-- Left Details (60%) -->
                         <div class="d-flex flex-column justify-content-between text-white pe-2" style="width: 60%;">
                             <div>
-                                <div class="id-card-field-group mb-1.5">
+                                <div class="id-card-field-group mb-2">
                                     <span class="id-card-caption">CREDENTIAL HOLDER</span>
                                     <h4 id="idCardName" class="fw-bold mb-0 text-white font-display text-truncate" style="font-size: 1.25rem; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
                                         Loading...
                                     </h4>
                                 </div>
 
-                                <div class="id-card-field-group mb-1.5">
+                                <div class="id-card-field-group mb-2">
                                     <span class="id-card-caption">DISCIPLINE & TITLE</span>
                                     <span id="idCardTitle" class="fw-semibold text-info d-block text-truncate" style="font-size: 0.82rem;">
                                         ...
                                     </span>
                                 </div>
 
-                                <div class="id-card-field-group mb-1.5">
+                                <div class="id-card-field-group mb-2">
                                     <span class="id-card-caption">DIGITAL ID NUMBER</span>
                                     <div class="d-flex align-items-center gap-1.5">
                                         <span id="idCardNumber" class="fw-bold text-white font-monospace" style="font-size: 0.95rem; letter-spacing: 0.5px;">
@@ -139,7 +128,7 @@
                             </div>
                         </div>
 
-                        <!-- Right Photo & Role & Signature (40%) -->
+                        <!-- Right Photo & Signature (40%) -->
                         <div class="d-flex flex-column align-items-center justify-content-between" style="width: 38%;">
                             
                             <!-- Profile Photo Container with Dropdown Trigger -->
@@ -177,15 +166,8 @@
                                 </ul>
                             </div>
 
-                            <!-- Role Pill Badge -->
-                            <div class="w-100 text-center mt-1.5">
-                                <div id="idCardRoleBadge" class="id-card-role-pill">
-                                    MEMBER
-                                </div>
-                            </div>
-
                             <!-- Holder Signature Box -->
-                            <div class="id-card-signature-box w-100 mt-1">
+                            <div class="id-card-signature-box w-100 mt-2">
                                 <div id="idCardSignature" class="id-card-signature-text">Signature</div>
                                 <div class="id-card-signature-line"></div>
                                 <span class="id-card-signature-caption">AUTHORIZED SIGNATURE</span>
@@ -197,15 +179,15 @@
                     <!-- Bottom QR Section -->
                     <div class="id-card-bottom-bar px-3 py-2 d-flex align-items-center justify-content-between position-relative z-2">
                         
-                        <!-- Left Rotated Issuance Timestamp -->
+                        <!-- Left Issuance Timestamp -->
                         <div class="id-card-timestamp-wrap">
-                            <span class="text-white-50" style="font-size: 0.58rem; letter-spacing: 0.4px;">ISSUED</span>
-                            <span id="idCardTimestamp" class="font-monospace text-white fw-bold" style="font-size: 0.62rem;"></span>
+                            <span class="text-white-50 text-uppercase fw-semibold" style="font-size: 0.58rem; letter-spacing: 0.5px;">ISSUED</span>
+                            <span id="idCardTimestamp" class="font-monospace text-white-50" style="font-size: 0.64rem;"></span>
                         </div>
 
                         <!-- Center High-Contrast QR Code -->
                         <div class="id-card-qr-box shadow-sm" title="Scan to verify official credential">
-                            <img id="idCardQRFront" src="" alt="Credential QR" style="width: 82px; height: 82px; display: block;">
+                            <img id="idCardQRFront" src="" alt="Credential QR" style="width: 78px; height: 78px; display: block;">
                         </div>
 
                         <!-- Right Official Round Golden Crest -->
@@ -217,11 +199,14 @@
                         </div>
                     </div>
 
-                    <!-- Micro-Barcode Strip at Base -->
-                    <div class="id-card-barcode-strip px-3 py-1 d-flex align-items-center justify-content-between position-relative z-2">
-                        <span class="font-monospace text-white-50" style="font-size: 0.55rem; letter-spacing: 1px;">||| | |||| || ||| | ||||| ||</span>
-                        <span class="font-monospace text-info" style="font-size: 0.58rem; letter-spacing: 0.5px;">LIVE VERIFIED CREDENTIAL</span>
-                        <span class="text-white-50" style="font-size: 0.58rem;"><i class="fa-solid fa-rotate me-1"></i> Tap to flip</span>
+                    <!-- Digital Pass Base Strip -->
+                    <div class="id-card-barcode-strip px-3 py-1.5 d-flex align-items-center justify-content-between position-relative z-2">
+                        <span class="text-white-50" style="font-size: 0.62rem;">
+                            <i class="fa-solid fa-shield-halved text-info me-1"></i> Official Digital Pass
+                        </span>
+                        <span class="text-white-50" style="font-size: 0.62rem;">
+                            <i class="fa-solid fa-rotate me-1 text-primary"></i> Tap to flip
+                        </span>
                     </div>
 
                 </div>
@@ -229,13 +214,16 @@
                 <!-- ============================================================= -->
                 <!-- BACK SIDE OF ID CARD                                          -->
                 <!-- ============================================================= -->
-                <div class="id-card-face id-card-back rounded-4 overflow-hidden position-relative" id="idCardBackFace">
+                <div class="id-card-face id-card-back rounded-4 overflow-hidden" id="idCardBackFace">
                     
                     <!-- Back Hologram Sheen -->
                     <div class="id-card-hologram-sheen"></div>
 
+                    <!-- Top Accent Horizon Bar -->
+                    <div class="id-card-top-accent"></div>
+
                     <!-- Magnetic Stripe -->
-                    <div class="id-card-magstripe position-relative">
+                    <div class="id-card-magstripe">
                         <div class="magstripe-hologram-thread"></div>
                     </div>
 
@@ -466,10 +454,12 @@
 /* 3D Flip Mechanics */
 .id-card-flip-container {
     perspective: 1200px;
+    -webkit-perspective: 1200px;
     width: 340px;
     height: 535px;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
     transition: transform 0.2s ease;
 }
 @media (max-width: 380px) {
@@ -484,33 +474,41 @@
 .id-card-flipper {
     transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
     position: relative;
     width: 100%;
     height: 100%;
 }
 .id-card-flip-container.flipped .id-card-flipper {
     transform: rotateY(180deg);
+    -webkit-transform: rotateY(180deg);
 }
 .id-card-face {
-    backface-visibility: hidden;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
     display: flex;
     flex-direction: column;
     border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.2);
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Card Front Styling */
 .id-card-front {
     background: linear-gradient(145deg, #07192f 0%, #0d3868 45%, #0284c7 100%);
     z-index: 2;
-    transform: rotateY(0deg);
+    transform: rotateY(0deg) !important;
+    -webkit-transform: rotateY(0deg) !important;
 }
 /* Role specific color adaptations */
 .id-card-front.role-coach {
@@ -525,7 +523,23 @@
 
 .id-card-back {
     background: linear-gradient(145deg, #0a1120 0%, #0f172a 60%, #1e293b 100%);
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) !important;
+    -webkit-transform: rotateY(180deg) !important;
+    z-index: 1;
+}
+
+.id-card-flip-container.flipped .id-card-front {
+    z-index: 1;
+}
+.id-card-flip-container.flipped .id-card-back {
+    z-index: 2;
+}
+
+/* Divider Line */
+.id-card-divider-line {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.5) 0%, rgba(255, 255, 255, 0.15) 50%, transparent 100%);
 }
 
 /* Hologram Sheen Layer */
@@ -707,14 +721,16 @@
 
 /* Role Pill */
 .id-card-role-pill {
-    background: #fff;
+    background: #ffffff;
     color: #0f172a;
     font-weight: 800;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     letter-spacing: 0.8px;
-    padding: 0.25rem 0.6rem;
-    border-radius: 6px;
+    padding: 0.22rem 0.65rem;
+    border-radius: 20px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    display: inline-block;
+    text-transform: uppercase;
 }
 
 /* Signature */
@@ -752,6 +768,12 @@
 .id-card-timestamp-wrap {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    user-select: none;
+    -webkit-user-select: none;
 }
 .id-card-qr-box {
     background: #fff;
@@ -792,9 +814,9 @@
 /* Back Magnetic Stripe */
 .id-card-magstripe {
     width: 100%;
-    height: 42px;
-    background: #111827;
-    margin-top: 18px;
+    height: 34px;
+    background: #090d16;
+    margin-top: 10px;
     border-top: 1px solid rgba(255,255,255,0.06);
     border-bottom: 1px solid rgba(255,255,255,0.06);
     display: flex;
@@ -942,12 +964,20 @@ function downloadIdCardImage() {
         return;
     }
 
+    const prevTransform = targetElement.style.transform;
+    if (isBack) {
+        targetElement.style.transform = 'none';
+    }
+
     html2canvas(targetElement, {
         scale: 2.5, // 2.5x retina clarity
         useCORS: true,
         allowTaint: true,
         backgroundColor: null
     }).then(canvas => {
+        if (isBack) {
+            targetElement.style.transform = prevTransform;
+        }
         const link = document.createElement('a');
         const idNum = (currentIdCardData && currentIdCardData.id_number) ? currentIdCardData.id_number : 'SwimTrackPro';
         const sideSuffix = isBack ? 'Back' : 'Front';
@@ -965,6 +995,9 @@ function downloadIdCardImage() {
             }, 2500);
         }
     }).catch(err => {
+        if (isBack) {
+            targetElement.style.transform = prevTransform;
+        }
         console.error('Download error:', err);
         alert('Could not generate ID card image. You can use Print ID or take a screenshot.');
         if (downloadBtn) {
@@ -1045,14 +1078,15 @@ function showMyIdCard() {
 
             let badgeText = 'MEMBER';
             let roleClass = 'role-athlete';
-            if (idNum.includes('STPC')) {
+            const roleTypeStr = (data.role_type || data.role || '').toLowerCase();
+            if (idNum.includes('STPC') || roleTypeStr === 'trainer' || roleTypeStr === 'coach') {
                 badgeText = 'COACH';
                 roleClass = 'role-coach';
-            } else if (idNum.includes('STPA')) {
+            } else if (idNum.includes('STPA') || roleTypeStr === 'admin') {
                 badgeText = 'SUPER ADMIN';
                 roleClass = 'role-admin';
-            } else if (idNum.includes('STPS')) {
-                badgeText = 'ATHLETE';
+            } else if (idNum.includes('STPS') || roleTypeStr === 'guest' || roleTypeStr === 'swimmer') {
+                badgeText = 'SWIMMER';
                 roleClass = 'role-athlete';
             }
             
