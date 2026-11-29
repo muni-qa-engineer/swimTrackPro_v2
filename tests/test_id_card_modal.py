@@ -74,12 +74,12 @@ class TestIdCardModalEnhancements(unittest.TestCase):
         self.assertIn('idCardFlipper', html)
         self.assertIn('idCardFrontFace', html)
         self.assertIn('idCardBackFace', html)
-        self.assertIn('cardTabFront', html)
-        self.assertIn('cardTabBack', html)
         self.assertIn('downloadIdCardBtn', html)
         self.assertIn('toggleCardFlip', html)
         self.assertIn('flipCardTo', html)
         self.assertIn('downloadIdCardImage', html)
+        self.assertIn('printIdCard', html)
+        self.assertIn('copyIdNumber', html)
         self.assertIn('showMyIdCard', html)
 
 if __name__ == '__main__':
