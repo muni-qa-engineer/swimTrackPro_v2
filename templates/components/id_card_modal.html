@@ -9,36 +9,21 @@
 
 <!-- ID Card Modal -->
 <div class="modal fade" id="idCardModal" tabindex="-1" aria-labelledby="idCardModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 390px;">
-    <div class="modal-content id-card-modal-content border-0 shadow-2xl position-relative overflow-hidden">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 330px; margin: auto;">
+    <div class="modal-content id-card-modal-content border-0 shadow-none position-relative p-0" style="background: transparent;">
       
-      <!-- Modal Header Bar -->
-      <div class="id-card-modal-header d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom border-white-10">
-        <div class="d-flex align-items-center gap-2">
-            <span class="pulse-status-dot"></span>
-            <span class="text-white fw-bold small text-uppercase" style="letter-spacing: 0.5px; font-size: 0.78rem;">
-                My ID Card
-            </span>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <!-- Front / Back Toggle Tabs -->
-            <div class="id-card-toggle-group btn-group p-0.5 rounded-pill">
-                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1 active" id="cardTabFront" onclick="flipCardTo('front')" title="Show Front">
-                    <i class="fa-solid fa-address-card me-1"></i> Front
-                </button>
-                <button type="button" class="btn btn-xs rounded-pill px-2.5 py-1" id="cardTabBack" onclick="flipCardTo('back')" title="Show Back">
-                    <i class="fa-solid fa-rotate me-1"></i> Back
-                </button>
-            </div>
-            <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-      </div>
-
-      <!-- Modal Body (Houses Card) -->
-      <div class="modal-body p-3 p-sm-4 d-flex flex-column align-items-center justify-content-center">
+      <!-- Modal Body (Houses Standalone Floating Card & Smart Controls) -->
+      <div class="modal-body p-0 d-flex flex-column align-items-center justify-content-center position-relative">
         
+        <!-- Floating Close Button on Top Right -->
+        <div class="w-100 d-flex justify-content-end mb-2 position-relative z-3" style="max-width: 300px;">
+          <button type="button" class="btn btn-sm rounded-circle id-card-floating-close" data-bs-dismiss="modal" aria-label="Close" title="Close ID Card">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
         <!-- 3D Flip Card Container -->
-        <div class="id-card-flip-container" id="idCardFlipContainer" onclick="toggleCardFlip(event)" title="Click to flip card">
+        <div class="id-card-flip-container" id="idCardFlipContainer" onclick="toggleCardFlip(event)" title="Click card to flip">
             <div class="id-card-flipper" id="idCardFlipper">
                 
                 <!-- Front Face -->
@@ -54,13 +39,13 @@
                     <div class="id-card-top-accent"></div>
 
                     <!-- Front Top Header -->
-                    <div class="d-flex justify-content-between align-items-center px-3 pt-3 pb-2 position-relative z-2">
+                    <div class="d-flex justify-content-between align-items-center px-3 pt-2.5 pb-1.5 position-relative z-2">
                         <div class="d-flex align-items-center gap-2">
                             <div class="id-card-brand-icon">
                                 <i class="fa-solid fa-water"></i>
                             </div>
                             <div>
-                                <h5 class="font-display text-white mb-0 fw-bold tracking-tight" style="font-size: 1.15rem; line-height: 1;">
+                                <h5 class="font-display text-white mb-0 fw-bold tracking-tight" style="font-size: 1.05rem; line-height: 1;">
                                     SwimTrackPro
                                 </h5>
                                 <span class="id-card-micro-label">OFFICIAL AQUATIC ID</span>
@@ -76,60 +61,58 @@
                     </div>
 
                     <!-- Sports Credential Accent Line -->
-                    <div class="px-3 py-1 position-relative z-2">
+                    <div class="px-3 py-0.5 position-relative z-2">
                         <div class="id-card-divider-line"></div>
                     </div>
 
-                    <!-- Middle Body Details & Photo -->
-                    <div class="px-3 pt-2 pb-1 d-flex justify-content-between align-items-stretch position-relative z-2 flex-grow-1">
+                    <!-- Middle Body Details & Photo (Smart, compact layout with NO empty center) -->
+                    <div class="px-3 pt-2 pb-1 d-flex justify-content-between align-items-start position-relative z-2">
                         
-                        <!-- Left Details (60%) -->
-                        <div class="d-flex flex-column justify-content-between text-white pe-2" style="width: 60%;">
-                            <div>
-                                <div class="id-card-field-group mb-2">
-                                    <span class="id-card-caption">CREDENTIAL HOLDER</span>
-                                    <h4 id="idCardName" class="fw-bold mb-0 text-white font-display text-truncate" style="font-size: 1.25rem; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
-                                        Loading...
-                                    </h4>
-                                </div>
+                        <!-- Left Details (58%) -->
+                        <div class="d-flex flex-column text-white pe-1" style="width: 58%;">
+                            <div class="id-card-field-group mb-1.5">
+                                <span class="id-card-caption">CREDENTIAL HOLDER</span>
+                                <h4 id="idCardName" class="fw-bold mb-0 text-white font-display text-truncate" style="font-size: 1.12rem; line-height: 1.15; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+                                    Loading...
+                                </h4>
+                            </div>
 
-                                <div class="id-card-field-group mb-2">
-                                    <span class="id-card-caption">DISCIPLINE & TITLE</span>
-                                    <span id="idCardTitle" class="fw-semibold text-info d-block text-truncate" style="font-size: 0.82rem;">
-                                        ...
+                            <div class="id-card-field-group mb-1.5">
+                                <span class="id-card-caption">DISCIPLINE & TITLE</span>
+                                <span id="idCardTitle" class="fw-semibold text-info d-block text-truncate" style="font-size: 0.76rem; line-height: 1.2;">
+                                    ...
+                                </span>
+                            </div>
+
+                            <div class="id-card-field-group mb-1.5">
+                                <span class="id-card-caption">DIGITAL ID NUMBER</span>
+                                <div class="d-flex align-items-center gap-1.5">
+                                    <span id="idCardNumber" class="fw-bold text-white font-monospace" style="font-size: 0.88rem; letter-spacing: 0.5px;">
+                                        STP0000
                                     </span>
-                                </div>
-
-                                <div class="id-card-field-group mb-2">
-                                    <span class="id-card-caption">DIGITAL ID NUMBER</span>
-                                    <div class="d-flex align-items-center gap-1.5">
-                                        <span id="idCardNumber" class="fw-bold text-white font-monospace" style="font-size: 0.95rem; letter-spacing: 0.5px;">
-                                            STP0000
-                                        </span>
-                                        <button type="button" class="btn btn-link p-0 text-info text-decoration-none" onclick="copyIdNumber(event)" title="Copy Digital ID" style="font-size: 0.78rem;">
-                                            <i class="fa-regular fa-copy" id="idCardCopyIcon"></i>
-                                        </button>
-                                    </div>
+                                    <button type="button" class="btn btn-link p-0 text-info text-decoration-none" onclick="copyIdNumber(event)" title="Copy Digital ID" style="font-size: 0.74rem;">
+                                        <i class="fa-regular fa-copy" id="idCardCopyIcon"></i>
+                                    </button>
                                 </div>
                             </div>
 
-                            <div class="id-card-field-group mt-auto pt-1">
+                            <div class="id-card-field-group">
                                 <span class="id-card-caption">PRIMARY CONTACT</span>
-                                <span id="idCardPhoneFront" class="fw-semibold text-white font-monospace" style="font-size: 0.8rem;">
+                                <span id="idCardPhoneFront" class="fw-semibold text-white font-monospace" style="font-size: 0.78rem;">
                                     ...
                                 </span>
                             </div>
                         </div>
 
                         <!-- Right Photo & Signature (40%) -->
-                        <div class="d-flex flex-column align-items-center justify-content-between" style="width: 38%;">
+                        <div class="d-flex flex-column align-items-center justify-content-start" style="width: 40%;">
                             
                             <!-- Profile Photo Container with Dropdown Trigger -->
                             <div class="dropdown w-100" onclick="event.stopPropagation();">
                                 <div class="id-card-photo-frame position-relative overflow-hidden shadow" data-bs-toggle="dropdown" aria-expanded="false" title="Click to upload or update photo">
                                     <div id="noPhotoPlaceholder" class="w-100 h-100 d-flex flex-column justify-content-center align-items-center bg-dark text-center">
-                                        <i class="fa-regular fa-user text-muted fs-4 mb-1"></i>
-                                        <small class="text-muted fw-bold" style="font-size: 0.65rem;">Add Photo</small>
+                                        <i class="fa-regular fa-user text-muted fs-5 mb-1"></i>
+                                        <small class="text-muted fw-bold" style="font-size: 0.62rem;">Add Photo</small>
                                     </div>
                                     <img id="idCardPhoto" src="" alt="Photo" class="w-100 h-100" style="object-fit: cover; display: none;">
                                     
@@ -160,7 +143,7 @@
                             </div>
 
                             <!-- Holder Signature Box -->
-                            <div class="id-card-signature-box w-100 mt-2">
+                            <div class="id-card-signature-box w-100 mt-1.5">
                                 <div id="idCardSignature" class="id-card-signature-text">Signature</div>
                                 <div class="id-card-signature-line"></div>
                                 <span class="id-card-signature-caption">AUTHORIZED SIGNATURE</span>
@@ -170,17 +153,17 @@
                     </div>
 
                     <!-- Bottom QR Section -->
-                    <div class="id-card-bottom-bar px-3 py-2 d-flex align-items-center justify-content-between position-relative z-2">
+                    <div class="id-card-bottom-bar px-3 py-1.5 d-flex align-items-center justify-content-between position-relative z-2 mt-auto">
                         
                         <!-- Left Issuance Timestamp -->
                         <div class="id-card-timestamp-wrap">
-                            <span class="text-white-50 text-uppercase fw-semibold" style="font-size: 0.58rem; letter-spacing: 0.5px;">ISSUED</span>
-                            <span id="idCardTimestamp" class="font-monospace text-white-50" style="font-size: 0.64rem;"></span>
+                            <span class="text-white-50 text-uppercase fw-semibold" style="font-size: 0.54rem; letter-spacing: 0.5px;">ISSUED</span>
+                            <span id="idCardTimestamp" class="font-monospace text-white-50" style="font-size: 0.62rem;"></span>
                         </div>
 
                         <!-- Center High-Contrast QR Code -->
                         <div class="id-card-qr-box shadow-sm" title="Scan to verify official credential">
-                            <img id="idCardQRFront" src="" alt="Credential QR" style="width: 78px; height: 78px; display: block;">
+                            <img id="idCardQRFront" src="" alt="Credential QR" style="width: 66px; height: 66px; display: block;">
                         </div>
 
                         <!-- Right Official Round Golden Crest -->
@@ -193,11 +176,11 @@
                     </div>
 
                     <!-- Digital Pass Base Strip -->
-                    <div class="id-card-barcode-strip px-3 py-2 d-flex align-items-center justify-content-between position-relative z-2">
-                        <span class="text-white-50" style="font-size: 0.65rem;">
+                    <div class="id-card-barcode-strip px-3 py-1.5 d-flex align-items-center justify-content-between position-relative z-2">
+                        <span class="text-white-50" style="font-size: 0.62rem;">
                             <i class="fa-solid fa-shield-halved text-info me-1"></i> Official Digital ID
                         </span>
-                        <span class="text-white-50 font-monospace" style="font-size: 0.62rem;">
+                        <span class="text-white-50 font-monospace" style="font-size: 0.6rem;">
                             STP • VERIFIED
                         </span>
                     </div>
@@ -221,61 +204,61 @@
                     <div class="p-3 d-flex flex-column justify-content-between flex-grow-1 position-relative z-2 text-white">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-white-10">
-                                <span class="fw-bold small text-uppercase text-white d-flex align-items-center gap-1.5" style="letter-spacing: 0.6px; font-size: 0.72rem;">
+                                <span class="fw-bold small text-uppercase text-white d-flex align-items-center gap-1.5" style="letter-spacing: 0.6px; font-size: 0.7rem;">
                                     <i class="fa-solid fa-heart-pulse text-danger"></i> Emergency & Verification Info
                                 </span>
-                                <span class="badge bg-secondary text-white-50" style="font-size: 0.6rem; letter-spacing: 0.5px;">SECURE BACK</span>
+                                <span class="badge bg-secondary text-white-50" style="font-size: 0.58rem; letter-spacing: 0.5px;">SECURE BACK</span>
                             </div>
 
                             <!-- Contact Items -->
-                            <div class="d-flex flex-column gap-2 mt-2">
-                                <div class="id-card-back-item p-2 rounded-3 d-flex align-items-center gap-2.5">
+                            <div class="d-flex flex-column gap-1.5 mt-1.5">
+                                <div class="id-card-back-item p-1.5 rounded-3 d-flex align-items-center gap-2">
                                     <div class="id-card-back-icon bg-primary bg-opacity-20 text-info">
                                         <i class="fa-solid fa-phone"></i>
                                     </div>
                                     <div class="overflow-hidden">
                                         <span class="id-card-caption">MOBILE NUMBER</span>
                                         <div class="d-flex align-items-center gap-1.5">
-                                            <span id="idCardPhone" class="fw-bold text-white font-monospace small text-truncate">...</span>
+                                            <span id="idCardPhone" class="fw-bold text-white font-monospace small text-truncate" style="font-size: 0.78rem;">...</span>
                                             <a id="idCardPhoneLink" href="#" class="text-info text-decoration-none small" title="Call">
-                                                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.65rem;"></i>
+                                                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.62rem;"></i>
                                             </a>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div class="id-card-back-item p-2 rounded-3 d-flex align-items-center gap-2.5">
+                                <div class="id-card-back-item p-1.5 rounded-3 d-flex align-items-center gap-2">
                                     <div class="id-card-back-icon bg-info bg-opacity-20 text-info">
                                         <i class="fa-solid fa-envelope"></i>
                                     </div>
                                     <div class="overflow-hidden">
                                         <span class="id-card-caption">REGISTERED EMAIL</span>
                                         <div class="d-flex align-items-center gap-1.5">
-                                            <span id="idCardEmail" class="fw-bold text-white small text-truncate">...</span>
+                                            <span id="idCardEmail" class="fw-bold text-white small text-truncate" style="font-size: 0.78rem;">...</span>
                                             <a id="idCardEmailLink" href="#" class="text-info text-decoration-none small" title="Email">
-                                                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.65rem;"></i>
+                                                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.62rem;"></i>
                                             </a>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div class="id-card-back-item p-2 rounded-3 d-flex align-items-center gap-2.5">
+                                <div class="id-card-back-item p-1.5 rounded-3 d-flex align-items-center gap-2">
                                     <div class="id-card-back-icon bg-warning bg-opacity-20 text-warning">
                                         <i class="fa-solid fa-location-dot"></i>
                                     </div>
                                     <div class="overflow-hidden">
                                         <span class="id-card-caption">TRAINING FACILITY / LOCATION</span>
-                                        <span id="idCardAddress" class="fw-semibold text-white small d-block text-truncate">...</span>
+                                        <span id="idCardAddress" class="fw-semibold text-white small d-block text-truncate" style="font-size: 0.75rem;">...</span>
                                     </div>
                                 </div>
 
-                                <div class="id-card-back-item p-2 rounded-3 d-flex align-items-center gap-2.5" id="idCardEmergencyRow" style="display: none;">
+                                <div class="id-card-back-item p-1.5 rounded-3 d-flex align-items-center gap-2" id="idCardEmergencyRow" style="display: none;">
                                     <div class="id-card-back-icon bg-danger bg-opacity-20 text-danger">
                                         <i class="fa-solid fa-kit-medical"></i>
                                     </div>
                                     <div class="overflow-hidden">
                                         <span class="id-card-caption text-danger">EMERGENCY CONTACT</span>
-                                        <span id="idCardEmergency" class="fw-bold text-white font-monospace small text-truncate">...</span>
+                                        <span id="idCardEmergency" class="fw-bold text-white font-monospace small text-truncate" style="font-size: 0.78rem;">...</span>
                                     </div>
                                 </div>
                             </div>
@@ -283,19 +266,19 @@
 
                         <!-- Card Validity & Terms Notice -->
                         <div class="mt-auto pt-2">
-                            <div class="p-2 rounded-2 bg-dark bg-opacity-50 border border-white-10 mb-2">
+                            <div class="p-1.5 rounded-2 bg-dark bg-opacity-50 border border-white-10 mb-1.5">
                                 <div class="d-flex justify-content-between align-items-center">
-                                    <span class="text-white-50" style="font-size: 0.62rem;">VALIDITY STATUS</span>
-                                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25" style="font-size: 0.58rem;">ACTIVE 2026-2027</span>
+                                    <span class="text-white-50" style="font-size: 0.6rem;">VALIDITY STATUS</span>
+                                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25" style="font-size: 0.56rem;">ACTIVE 2026-2027</span>
                                 </div>
                             </div>
 
-                            <p class="text-white-50 text-center mb-1" style="font-size: 0.56rem; line-height: 1.3;">
+                            <p class="text-white-50 text-center mb-1" style="font-size: 0.54rem; line-height: 1.3;">
                                 This digital identity credential remains the property of SwimTrackPro Aquatic Systems. For verification support, visit swimtrackpro.com/verify
                             </p>
 
                             <div class="text-center pt-1 border-top border-white-10">
-                                <button type="button" class="btn btn-link btn-xs text-info text-decoration-none p-0" onclick="flipCardTo('front')" style="font-size: 0.68rem;">
+                                <button type="button" class="btn btn-link btn-xs text-info text-decoration-none p-0" onclick="flipCardTo('front')" style="font-size: 0.65rem;">
                                     <i class="fa-solid fa-arrow-left me-1"></i> Flip back to Front
                                 </button>
                             </div>
@@ -307,13 +290,30 @@
             </div>
         </div>
 
-        <!-- Download Action Button -->
-        <div class="id-card-action-bar w-100 mt-3 pt-2 d-flex align-items-center justify-content-center">
-            <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 py-1.5 fw-semibold shadow d-flex align-items-center gap-2" id="downloadIdCardBtn" onclick="downloadIdCardImage()" title="Download ID Card as high-resolution PNG">
+        <!-- Smart Floating Toolbar (No bulky outer container!) -->
+        <div class="id-card-smart-toolbar d-flex align-items-center justify-content-center gap-2 mt-3 position-relative z-3">
+            <!-- Front / Back Toggle Pill -->
+            <div class="id-card-toggle-group btn-group p-1 rounded-pill shadow-lg">
+                <button type="button" class="btn btn-sm rounded-pill px-3 py-1 active" id="cardTabFront" onclick="flipCardTo('front')" title="Show Front">
+                    <i class="fa-solid fa-id-card me-1.5"></i> Front
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 py-1" id="cardTabBack" onclick="flipCardTo('back')" title="Show Back">
+                    <i class="fa-solid fa-rotate me-1.5"></i> Back
+                </button>
+            </div>
+
+            <!-- Download Button -->
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 py-1.5 fw-semibold shadow-lg d-flex align-items-center gap-1.5" id="downloadIdCardBtn" onclick="downloadIdCardImage()" title="Download ID Card as high-resolution PNG" style="font-size: 0.74rem;">
                 <i class="fa-solid fa-download"></i>
-                <span>Download ID Card</span>
+                <span>Download</span>
             </button>
         </div>
+
+      </div>
+
+    </div>
+  </div>
+</div>
 
     </div>
   </div>
@@ -372,66 +372,81 @@
 <!-- ID Card Modal Styles                                          -->
 <!-- ============================================================= -->
 <style>
-/* Modal Container Styling */
+/* Modal Container Styling - Completely Borderless & Transparent */
 .id-card-modal-content {
-    background: rgba(10, 15, 29, 0.94) !important;
-    backdrop-filter: blur(20px) !important;
-    border: 1px solid rgba(56, 189, 248, 0.25) !important;
-    border-radius: 24px;
-    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 40px rgba(56, 189, 248, 0.2) !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
 }
 
-/* Header & Toggle */
-.pulse-status-dot {
-    width: 8px;
-    height: 8px;
-    background-color: #10b981;
-    border-radius: 50%;
-    display: inline-block;
-    box-shadow: 0 0 8px #10b981;
-    animation: pulseDot 2s infinite ease-in-out;
+/* Floating Close Button */
+.id-card-floating-close {
+    width: 32px;
+    height: 32px;
+    background: rgba(15, 23, 42, 0.8) !important;
+    backdrop-filter: blur(10px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: #e2e8f0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+    transition: all 0.2s ease;
 }
-@keyframes pulseDot {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.3); opacity: 0.6; }
+.id-card-floating-close:hover {
+    background: rgba(239, 68, 68, 0.85) !important;
+    color: #fff !important;
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    transform: scale(1.08);
 }
 
+/* Smart Floating Controls Toolbar */
+.id-card-smart-toolbar {
+    user-select: none;
+}
 .id-card-toggle-group {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(15, 23, 42, 0.85) !important;
+    backdrop-filter: blur(14px) !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
 }
 .id-card-toggle-group .btn {
     color: #94a3b8;
     border: none;
     font-size: 0.72rem;
+    font-weight: 600;
     transition: all 0.2s ease;
+    padding: 0.25rem 0.75rem;
 }
 .id-card-toggle-group .btn.active {
     background: #0ea5e9;
     color: #fff;
     font-weight: 700;
-    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.4);
+    box-shadow: 0 2px 10px rgba(14, 165, 233, 0.5);
 }
 
-/* 3D Flip Mechanics */
+/* 3D Flip Mechanics & Refined Dimensions */
 .id-card-flip-container {
     perspective: 1200px;
     -webkit-perspective: 1200px;
-    width: 340px;
-    height: 535px;
+    width: 300px;
+    height: 460px;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
-    transition: transform 0.2s ease;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @media (max-width: 380px) {
     .id-card-flip-container {
-        width: 310px;
-        height: 495px;
+        width: 285px;
+        height: 445px;
     }
 }
 .id-card-flip-container:hover {
-    transform: translateY(-2px);
+    transform: translateY(-3px) scale(1.01);
 }
 .id-card-flipper {
     transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -457,9 +472,9 @@
     height: 100% !important;
     display: flex;
     flex-direction: column;
-    border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.2);
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85), 0 0 30px rgba(56, 189, 248, 0.25);
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
@@ -636,8 +651,8 @@
 /* Photo Frame */
 .id-card-photo-frame {
     width: 100%;
-    aspect-ratio: 3/4;
-    border-radius: 10px;
+    height: 112px;
+    border-radius: 9px;
     border: 2px solid rgba(56, 189, 248, 0.6);
     background: #090d16;
     cursor: pointer;
@@ -744,12 +759,12 @@
     box-shadow: 0 2px 10px rgba(0,0,0,0.4);
 }
 .id-card-gold-seal-badge {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     background: radial-gradient(circle, #fde047 0%, #ca8a04 100%);
     border: 2px solid #fef08a;
-    box-shadow: 0 0 12px rgba(202, 138, 4, 0.5);
+    box-shadow: 0 0 10px rgba(202, 138, 4, 0.5);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -757,14 +772,14 @@
 .seal-inner {
     text-align: center;
     color: #713f12;
-    font-size: 0.65rem;
+    font-size: 0.58rem;
     font-weight: 900;
     line-height: 1;
 }
 .seal-inner i {
-    font-size: 0.9rem;
+    font-size: 0.78rem;
     display: block;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
 }
 
 /* Barcode Strip */
