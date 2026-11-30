@@ -111,6 +111,8 @@ def book():
             return redirect(request.referrer or '/booking')
 
     fee = calculate_discounted_fee(package, persons, session_count)
+    if package == 'Demo':
+        fee = 0
 
     # V0044.0 - Custom package fee: prefer client calculated fee if positive, else use server calculate_discounted_fee
     if package == 'Custom':
@@ -326,8 +328,8 @@ def book():
         "trainer_username": trainer_username,
     }
 
-    # For 0 fee class or existing logged-in users, create swimmer if needed
-    is_free_or_demo = (int(fee) == 0)
+    # For 0 fee class or Demo or existing logged-in users, create swimmer if needed
+    is_free_or_demo = (int(fee) == 0 or package == 'Demo')
     if is_free_or_demo or session.get('user_name'):
         existing_swimmer = next(
             (
@@ -432,8 +434,8 @@ def book():
     conn.commit()
     conn.close()
 
-    # If 0 fee booking, auto-confirm booking and create account immediately
-    if int(fee) == 0:
+    # If 0 fee booking or Demo, auto-confirm booking and create account immediately
+    if int(fee) == 0 or package == 'Demo':
         if not session.get('user_name'):
             session['role'] = 'guest'
             session['user_name'] = owner_name
@@ -473,7 +475,7 @@ def book():
             cf_conn = get_pg_connection()
             cf_cur = cf_conn.cursor()
             cf_cur.execute(
-                "UPDATE bookings SET status = 'confirmed', payment_request = 'paid' WHERE id = %s",
+                "UPDATE bookings SET status = 'Paid', payment_request = 'paid' WHERE id = %s",
                 (booking_id,)
             )
             cf_conn.commit()
@@ -514,7 +516,7 @@ def book():
             print("Auto-confirm demo error:", cf_err)
 
         flash('Your Demo booking has been confirmed! Welcome to SwimTrackPro.', 'success')
-        redirect_url = url_for('index')
+        redirect_url = '/my-bookings?booking_success=true'
     else:
         # Paid package: do NOT create user_activity account or permanent guest session yet!
         # Do NOT send confirmation email yet — booking is unconfirmed until swimmer confirms on payment_options page.
@@ -745,6 +747,8 @@ def update_booking(booking_id):
         )
 
     fee = calculate_discounted_fee(package, persons, session_count)
+    if package == 'Demo':
+        fee = 0
 
     # If client submitted fee calculated by authoritative frontend PricingEngine:
     client_fee = request.form.get('fee')
@@ -2021,6 +2025,8 @@ def renew_booking():
         
     persons = original.get('persons', 1)
     fee = calculate_discounted_fee(package, persons, session_count)
+    if package == 'Demo':
+        fee = 0
     if package == 'Custom':
         if fee == 0:
             fee = original.get('fee', 0)

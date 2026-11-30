@@ -341,7 +341,9 @@
                                                 <strong>₹{{ b.fee }}</strong>
                                             </div>
                                             <div>
-                                                {% if b.status == 'Paid' %}
+                                                {% if b.package == 'Demo' or (b.fee or 0)|int == 0 %}
+                                                    <span class="badge badge-success"><i class="fa-solid fa-gift me-1"></i> Free Demo</span>
+                                                {% elif b.status == 'Paid' %}
                                                     <span class="badge badge-success">💰 Paid</span>
                                                 {% elif b.status == 'Pending' or b.status == 'Pending Verification' %}
                                                     <span class="badge badge-warning">💰 Verification Pending</span>
@@ -548,11 +550,9 @@
 
     <div class="col-12 mb-4">
         <div class="glass-panel" style="padding: 0; overflow: hidden; border-color: rgba(255,255,255,0.05);">
-            <div class="flex justify-between items-center trainer-group-header {% if role == 'trainer' %}cursor-pointer{% endif %}" data-group-key="{{ group_key }}-{{ loop.index }}" style="background: rgba(255, 255, 255, 0.02); padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <div class="flex justify-between items-center trainer-group-header cursor-pointer" data-group-key="{{ group_key }}-{{ loop.index }}" style="background: rgba(255, 255, 255, 0.02); padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer;">
                 <div>
-                    {% if role == 'trainer' %}
-                    <span class="trainer-group-arrow me-2">{% if loop.first %}▼{% else %}<i class="fa-solid fa-play"></i>{% endif %}</span>
-                    {% endif %}
+                    <span class="trainer-group-arrow me-2" style="display: inline-block; width: 14px; font-size: 0.85rem; color: var(--color-primary); transition: transform 0.2s ease;">{% if loop.first %}▼{% else %}<i class="fa-solid fa-play"></i>{% endif %}</span>
                     <strong style="font-size: 1.1rem;"><i class="fa-solid fa-user text-primary"></i> {{ group_name|title }}</strong>
                     <span class="text-muted ms-3" style="font-size: 0.9rem;"><i class="fa-solid fa-phone"></i> {{ group_phone }}</span>
                 </div>
@@ -937,32 +937,33 @@
 
     initBookingSliders();
 
-    // Trainer group collapse
+    // Group header collapse & expand (for both Trainer & Guest roles)
     const headers = document.querySelectorAll('.trainer-group-header');
     headers.forEach(header => {
         header.addEventListener('click', function () {
-            // Only collapsible if an arrow indicator is present (e.g. trainer view)
             const arrow = this.querySelector('.trainer-group-arrow');
-            if (!arrow) return;
-
             const currentBody = this.parentElement.querySelector('.trainer-group-body');
             if (!currentBody) return;
 
-            const isClosed = currentBody.style.display === 'none';
+            const isClosed = currentBody.style.display === 'none' || getComputedStyle(currentBody).display === 'none';
 
             // Close all other groups
-            document.querySelectorAll('.trainer-group-body').forEach(body => body.style.display = 'none');
-            document.querySelectorAll('.trainer-group-arrow').forEach(a => a.innerHTML = '<i class="fa-solid fa-play"></i>');
+            document.querySelectorAll('.trainer-group-body').forEach(body => {
+                if (body !== currentBody) body.style.display = 'none';
+            });
+            document.querySelectorAll('.trainer-group-arrow').forEach(a => {
+                if (a !== arrow) a.innerHTML = '<i class="fa-solid fa-play"></i>';
+            });
 
             if (isClosed) {
                 currentBody.style.display = 'block';
-                arrow.innerHTML = '▼';
+                if (arrow) arrow.innerHTML = '▼';
                 sessionStorage.setItem('trainerOpenGroup', this.dataset.groupKey);
                 const slider = currentBody.querySelector('.bookings-cards-slider');
                 if (slider) setTimeout(() => updateSliderDots(slider), 50);
             } else {
                 currentBody.style.display = 'none';
-                arrow.innerHTML = '<i class="fa-solid fa-play"></i>';
+                if (arrow) arrow.innerHTML = '<i class="fa-solid fa-play"></i>';
                 sessionStorage.removeItem('trainerOpenGroup');
             }
         });
@@ -983,6 +984,15 @@
             const arrow = savedHeader.querySelector('.trainer-group-arrow');
             if (arrow) arrow.innerHTML = '▼';
         }
+    }
+
+    // Handle booking_success notification toast if present in query param
+    const bookingParams = new URLSearchParams(window.location.search);
+    if (bookingParams.get('booking_success') === 'true' || window.location.search.includes('booking_success')) {
+        if (typeof createToast === 'function') {
+            createToast('<i class="fa-solid fa-circle-check"></i> Booking created successfully.', 'success', 3500);
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
     }
 });
 
