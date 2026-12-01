@@ -3,100 +3,100 @@
 {% block title %}Find Guest Login Details - SwimTrackPro{% endblock %}
 
 {% block content %}
-<div class="d-flex py-5" style="min-height: 82vh; align-items: center;">
+<div class="d-flex py-4 px-2" style="min-height: 76vh; align-items: center;">
     <div class="container d-flex justify-content-center align-items-center">
-        <div class="col-12 col-md-8 col-lg-5">
-            <div class="glass-panel p-4 p-md-5 animate-slide-up">
-                <div class="text-center mb-4">
-                    <div class="profile-avatar-container" style="width:62px; height:62px; font-size:24px; background: rgba(6, 182, 212, 0.12); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(6, 182, 212, 0.25); margin-bottom: 1rem;">
+        <div style="width: 100%; max-width: 390px;">
+            <div class="glass-panel p-3 p-sm-4 animate-slide-up" style="border-radius: 14px;">
+                <div class="text-center mb-3">
+                    <div class="profile-avatar-container" style="width:44px; height:44px; font-size:18px; background: rgba(6, 182, 212, 0.12); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(6, 182, 212, 0.25); margin-bottom: 0.6rem;">
                         <i class="fa-solid fa-user-check text-primary"></i>
                     </div>
-                    <h3 class="font-display text-white mb-2" style="font-size: 1.5rem;">Find My Login Details</h3>
-                    <p class="text-muted small mb-0">Recover your Guest Username &amp; Digital ID via mobile lookup and email OTP verification.</p>
+                    <h4 class="font-display text-white mb-1" style="font-size: 1.22rem;">Find Login Details</h4>
+                    <p class="text-muted mb-0" style="font-size: 0.78rem;">Verify mobile &amp; email OTP to retrieve your Guest ID.</p>
                 </div>
 
-                <!-- Progress Stepper -->
-                <div class="d-flex justify-content-between align-items-center mb-4 px-2" style="font-size: 0.78rem;">
+                <!-- Compact Stepper -->
+                <div class="d-flex justify-content-between align-items-center mb-3 px-1" style="font-size: 0.7rem;">
                     <span id="badgeStep1" class="badge bg-primary text-dark px-2 py-1">1. Phone</span>
-                    <span class="text-muted">—</span>
+                    <span class="text-muted">&rsaquo;</span>
                     <span id="badgeStep2" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">2. Email</span>
-                    <span class="text-muted">—</span>
+                    <span class="text-muted">&rsaquo;</span>
                     <span id="badgeStep3" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">3. OTP</span>
-                    <span class="text-muted">—</span>
-                    <span id="badgeStep4" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">4. Details</span>
+                    <span class="text-muted">&rsaquo;</span>
+                    <span id="badgeStep4" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">4. Done</span>
                 </div>
 
                 <!-- Alert Banner -->
-                <div id="recoveryAlert" class="alert d-none py-2 px-3 mb-3" role="alert" style="font-size: 0.85rem;"></div>
+                <div id="recoveryAlert" class="alert d-none py-2 px-2 mb-2" role="alert" style="font-size: 0.8rem;"></div>
 
                 <!-- STEP 1: Phone Number Lookup -->
                 <div id="recoveryStep1">
-                    <div class="form-group mb-4">
-                        <label for="recPhone" class="form-label">Registered 10-Digit Mobile Number <span class="text-danger">*</span></label>
+                    <div class="form-group mb-3">
+                        <label for="recPhone" class="form-label mb-1" style="font-size: 0.8rem;">Mobile Number <span class="text-danger">*</span></label>
                         <div style="display: flex;">
-                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-phone text-muted"></i></span>
-                            <input type="tel" id="recPhone" class="form-control" placeholder="Enter 10-digit mobile number" maxlength="10" inputmode="numeric" autofocus style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+                            <span class="btn btn-secondary btn-sm" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 0.75rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-phone text-muted" style="font-size: 0.8rem;"></i></span>
+                            <input type="tel" id="recPhone" class="form-control form-control-sm" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" autofocus style="border-top-left-radius: 0; border-bottom-left-radius: 0; height: 38px; font-size: 0.85rem;">
                         </div>
                     </div>
-                    <button type="button" id="btnLookupPhone" class="btn btn-primary w-100 py-3">
-                        <span>Check Account</span> <i class="fa-solid fa-magnifying-glass ms-1" style="font-size: 0.85rem;"></i>
+                    <button type="button" id="btnLookupPhone" class="btn btn-primary w-100 py-2" style="font-size: 0.88rem;">
+                        <span>Check Account</span> <i class="fa-solid fa-magnifying-glass ms-1" style="font-size: 0.8rem;"></i>
                     </button>
                 </div>
 
                 <!-- STEP 2: Email Verification / Capture -->
                 <div id="recoveryStep2" class="d-none">
-                    <div id="emailStatusBanner" class="p-3 rounded-3 mb-3 small" style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); color: #bae6fd;"></div>
-                    <div class="form-group mb-4">
-                        <label for="recEmail" class="form-label">Email Address <span class="text-danger">*</span></label>
+                    <div id="emailStatusBanner" class="p-2 rounded-3 mb-2" style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); color: #bae6fd; font-size: 0.76rem; line-height: 1.35;"></div>
+                    <div class="form-group mb-3">
+                        <label for="recEmail" class="form-label mb-1" style="font-size: 0.8rem;">Email Address <span class="text-danger">*</span></label>
                         <div style="display: flex;">
-                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-envelope text-muted"></i></span>
-                            <input type="email" id="recEmail" class="form-control" placeholder="Enter your email address" style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+                            <span class="btn btn-secondary btn-sm" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 0.75rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-envelope text-muted" style="font-size: 0.8rem;"></i></span>
+                            <input type="email" id="recEmail" class="form-control form-control-sm" placeholder="Enter your email" style="border-top-left-radius: 0; border-bottom-left-radius: 0; height: 38px; font-size: 0.85rem;">
                         </div>
                     </div>
                     <div class="d-flex gap-2">
-                        <button type="button" id="btnBackToStep1" class="btn btn-outline-light py-3 px-3">
+                        <button type="button" id="btnBackToStep1" class="btn btn-outline-light py-2 px-3" style="font-size: 0.85rem;">
                             <i class="fa-solid fa-arrow-left"></i>
                         </button>
-                        <button type="button" id="btnSendOtp" class="btn btn-primary flex-grow-1 py-3">
-                            <span>Send Verification OTP</span> <i class="fa-solid fa-paper-plane ms-1" style="font-size: 0.85rem;"></i>
+                        <button type="button" id="btnSendOtp" class="btn btn-primary flex-grow-1 py-2" style="font-size: 0.88rem;">
+                            <span>Send OTP</span> <i class="fa-solid fa-paper-plane ms-1" style="font-size: 0.8rem;"></i>
                         </button>
                     </div>
                 </div>
 
                 <!-- STEP 3: OTP Input -->
                 <div id="recoveryStep3" class="d-none">
-                    <p id="otpSentNote" class="text-muted small mb-3"></p>
-                    <div class="form-group mb-3">
-                        <label for="recOtp" class="form-label">6-Digit Verification OTP <span class="text-danger">*</span></label>
+                    <p id="otpSentNote" class="text-muted mb-2" style="font-size: 0.78rem;"></p>
+                    <div class="form-group mb-2">
+                        <label for="recOtp" class="form-label mb-1" style="font-size: 0.8rem;">6-Digit OTP <span class="text-danger">*</span></label>
                         <div style="display: flex;">
-                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-hashtag text-muted"></i></span>
-                            <input type="text" id="recOtp" class="form-control" placeholder="Enter 6-digit OTP" maxlength="6" inputmode="numeric" style="border-top-left-radius: 0; border-bottom-left-radius: 0; letter-spacing: 3px; font-weight: 600;">
+                            <span class="btn btn-secondary btn-sm" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 0.75rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-hashtag text-muted" style="font-size: 0.8rem;"></i></span>
+                            <input type="text" id="recOtp" class="form-control form-control-sm" placeholder="6-digit OTP" maxlength="6" inputmode="numeric" style="border-top-left-radius: 0; border-bottom-left-radius: 0; height: 38px; font-size: 0.88rem; letter-spacing: 3px; font-weight: 600;">
                         </div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <button type="button" id="btnChangeEmail" class="btn btn-link btn-sm text-muted p-0 text-decoration-none">Change email</button>
-                        <button type="button" id="btnResendOtp" class="btn btn-link btn-sm text-primary p-0 text-decoration-none">Resend OTP</button>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <button type="button" id="btnChangeEmail" class="btn btn-link btn-sm text-muted p-0 text-decoration-none" style="font-size: 0.76rem;">Change email</button>
+                        <button type="button" id="btnResendOtp" class="btn btn-link btn-sm text-primary p-0 text-decoration-none" style="font-size: 0.76rem;">Resend OTP</button>
                     </div>
-                    <button type="button" id="btnVerifyOtp" class="btn btn-primary w-100 py-3">
-                        <span>Verify &amp; Send Details</span> <i class="fa-solid fa-circle-check ms-1" style="font-size: 0.85rem;"></i>
+                    <button type="button" id="btnVerifyOtp" class="btn btn-primary w-100 py-2" style="font-size: 0.88rem;">
+                        <span>Verify &amp; Get Details</span> <i class="fa-solid fa-circle-check ms-1" style="font-size: 0.8rem;"></i>
                     </button>
                 </div>
 
                 <!-- STEP 4: Recovered Login Details -->
                 <div id="recoveryStep4" class="d-none">
-                    <div class="p-3 rounded-3 mb-4" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
-                        <div class="text-success fw-bold mb-2"><i class="fa-solid fa-envelope-circle-check me-1"></i> Details Sent to Your Email!</div>
-                        <div class="small text-muted mb-3" id="recoveredEmailConfirm"></div>
-                        <div class="d-flex flex-column gap-2" style="font-size: 0.9rem;">
-                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                                <span class="text-muted">Guest Username:</span>
+                    <div class="p-2 px-3 rounded-3 mb-3" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
+                        <div class="text-success fw-bold mb-1" style="font-size: 0.85rem;"><i class="fa-solid fa-envelope-circle-check me-1"></i> Details Sent!</div>
+                        <div class="text-muted mb-2" id="recoveredEmailConfirm" style="font-size: 0.75rem;"></div>
+                        <div class="d-flex flex-column gap-1" style="font-size: 0.82rem;">
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-1">
+                                <span class="text-muted">Username:</span>
                                 <strong class="text-white" id="recResUsername">--</strong>
                             </div>
-                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                                <span class="text-muted">Mobile Number:</span>
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-1">
+                                <span class="text-muted">Mobile:</span>
                                 <strong class="text-white" id="recResPhone">--</strong>
                             </div>
-                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2" id="recResIdRow">
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-1" id="recResIdRow">
                                 <span class="text-muted">Digital ID:</span>
                                 <strong class="text-primary" id="recResId">--</strong>
                             </div>
@@ -106,13 +106,13 @@
                             </div>
                         </div>
                     </div>
-                    <a href="/" id="btnLoginNowRecovered" class="btn btn-primary w-100 py-3">
-                        <i class="fa-solid fa-right-to-bracket me-2"></i> Login Now with Recovered Details
+                    <a href="/" id="btnLoginNowRecovered" class="btn btn-primary w-100 py-2" style="font-size: 0.88rem;">
+                        <i class="fa-solid fa-right-to-bracket me-1"></i> Login Now
                     </a>
                 </div>
 
-                <div class="text-center mt-4">
-                    <a href="{{ url_for('index', login='true', role='guest') }}" class="text-decoration-none small text-muted">
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('index', login='true', role='guest') }}" class="text-decoration-none text-muted" style="font-size: 0.78rem;">
                         <i class="fa-solid fa-arrow-left me-1"></i> Back to Guest Login
                     </a>
                 </div>

@@ -65,7 +65,7 @@ class TestGuestForgotDetails(unittest.TestCase):
 
         page = self.client.get('/guest-forgot-details')
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b'Find My Login Details', page.data)
+        self.assertIn(b'Find Login Details', page.data)
 
     def test_lookup_unknown_and_blocked_phone(self):
         missing = self.client.post('/api/guest/recovery/lookup', json={'phone': self.test_phone})
