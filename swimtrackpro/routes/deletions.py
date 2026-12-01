@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from flask import flash, redirect, session, url_for, request, jsonify
 from swimtrackpro.runtime import get_pg_connection, load_data
 
@@ -126,10 +127,19 @@ def delete_booking(booking_id):
         attended_raw = str(row[12] or '').strip() if len(row) > 12 else ''
         has_attended = bool(attended_raw and attended_raw not in ('[]', 'null', 'None', '""'))
 
+        ist_today = datetime.now(ZoneInfo('Asia/Kolkata')).date()
+        start_date_val = str(row[4] or '').strip()[:10] if len(row) > 4 else ''
+        is_past_start = False
+        if start_date_val:
+            try:
+                is_past_start = datetime.strptime(start_date_val, '%Y-%m-%d').date() < ist_today
+            except Exception:
+                pass
+
         is_active_b = (
             bk_status in ('active', 'completed') or
             has_attended or
-            (bk_pkg_status == 'active' and bk_status not in ('booked', 'not paid', 'pending', 'unconfirmed', ''))
+            (is_past_start and bk_status in ('paid', 'active'))
         )
         if is_active_b:
             conn.close()

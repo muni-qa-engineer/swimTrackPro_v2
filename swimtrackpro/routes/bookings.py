@@ -37,19 +37,23 @@ def book():
         flash('Please enter your name.', 'warning')
         return redirect('/booking')
 
-    date_str = (request.form.get('date') or request.form.get('start_date') or datetime.today().strftime('%Y-%m-%d')).strip()
+    date_str = (request.form.get('date') or request.form.get('start_date') or datetime.now(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')).strip()
     time_str = (request.form.get('time') or '').strip()
-
-    if not time_str:
-        time_str = '06:00 AM'
-    email = (request.form.get('email') or '').strip()
-    package = request.form.get('package', 'Single')
-    end_date = request.form.get('end_date') or date_str
-    persons = int(request.form.get('persons') or 1)
 
     is_ajax = (request.headers.get('X-Requested-With') == 'XMLHttpRequest' or 
                request.is_json or 
                request.form.get('is_ajax') == 'true')
+
+    if not time_str:
+        err_msg = 'Please select an available date and time slot.'
+        if is_ajax:
+            return jsonify({'success': False, 'error': err_msg}), 400
+        flash(err_msg, 'warning')
+        return redirect(request.referrer or '/booking')
+    email = (request.form.get('email') or '').strip()
+    package = request.form.get('package', 'Single')
+    end_date = request.form.get('end_date') or date_str
+    persons = int(request.form.get('persons') or 1)
 
     # Default fee based on package and group discount.
     session_count = None
@@ -148,6 +152,47 @@ def book():
     else:
         owner_phone = session.get('phone') or 'unconfirmed'
 
+    # Enforce Demo session is strictly once per user / contact number / swimmer
+    if package == 'Demo':
+        sess_phone = "".join(c for c in (session.get('phone') or '') if c.isdigit())
+        sess_user = (session.get('user_name') or '').strip().lower()
+        effective_phone = owner_phone if len(owner_phone) >= 10 else sess_phone
+        chk_conn = get_pg_connection()
+        chk_cur = chk_conn.cursor()
+        chk_cur.execute('''
+            SELECT id, booking_code, student_name, start_date FROM bookings
+            WHERE LOWER(package) = 'demo'
+              AND (
+                  (LENGTH(%s) >= 10 AND (owner_phone LIKE %s OR owner_phone LIKE %s))
+                  OR (LENGTH(%s) >= 10 AND (owner_phone LIKE %s OR owner_phone LIKE %s))
+                  OR (LENGTH(%s) > 0 AND (
+                      LOWER(TRIM(student_name)) = LOWER(TRIM(%s))
+                      OR LOWER(TRIM(owner_name)) = LOWER(TRIM(%s))
+                      OR LOWER(TRIM(created_by)) = LOWER(TRIM(%s))
+                  ))
+                  OR (LENGTH(%s) > 0 AND (
+                      LOWER(TRIM(student_name)) = %s
+                      OR LOWER(TRIM(owner_name)) = %s
+                      OR LOWER(TRIM(created_by)) = %s
+                  ))
+              )
+            LIMIT 1
+        ''', (
+            effective_phone, f'%{effective_phone[-10:]}', f'{effective_phone[-10:]}%',
+            sess_phone, f'%{sess_phone[-10:]}', f'{sess_phone[-10:]}%',
+            student, student, student, student,
+            sess_user, sess_user, sess_user, sess_user
+        ))
+        existing_demo = chk_cur.fetchone()
+        chk_conn.close()
+
+        if existing_demo:
+            err_msg = 'Free Demo session is allowed only once per swimmer / contact number. Please choose a Single Day or Monthly package.'
+            if is_ajax:
+                return jsonify({'success': False, 'error': err_msg}), 400
+            flash(err_msg, 'warning')
+            return redirect('/booking?package=Monthly')
+
     # Normalize end date based on package
     if package in ('Single', 'Demo'):
         end_date = date_str
@@ -173,10 +218,14 @@ def book():
         flash(err_msg, 'danger')
         return redirect(request.referrer or '/booking')
 
-    # Validate past date
+    # Validate past date and past time slots against current IST
+    ist_tz = ZoneInfo('Asia/Kolkata')
+    ist_now = datetime.now(ist_tz).replace(tzinfo=None)
+    ist_today = ist_now.date()
+
     try:
         selected_date = datetime.strptime(date_str, "%Y-%m-%d").date()
-        if selected_date < datetime.today().date():
+        if selected_date < ist_today:
             err_msg = 'Cannot book past dates'
             if is_ajax:
                 return jsonify({'success': False, 'error': err_msg}), 400
@@ -189,14 +238,7 @@ def book():
         flash(err_msg, 'danger')
         return redirect(request.referrer or '/booking')
 
-    booking_id = generate_booking_id(student, date_str, time_str)
-
-    conn = get_pg_connection()
-    cursor = conn.cursor()
-    booking_code = generate_booking_code(cursor)
-    print('GENERATED BOOKING CODE:', booking_code)
-
-    # Prevent overlapping bookings within 1 hour
+    # Prevent booking past time slots on today's date
     try:
         booking_time = datetime.strptime(time_str.split('-')[0].strip(), '%I:%M %p')
     except Exception:
@@ -205,6 +247,22 @@ def book():
             return jsonify({'success': False, 'error': err_msg}), 400
         flash(err_msg, 'danger')
         return redirect(request.referrer or '/booking')
+
+    if selected_date == ist_today:
+        slot_dt = datetime.combine(selected_date, booking_time.time())
+        if slot_dt <= ist_now:
+            err_msg = f'The slot time ({time_str}) for today has already passed. Please select an upcoming date and time slot.'
+            if is_ajax:
+                return jsonify({'success': False, 'error': err_msg}), 400
+            flash(err_msg, 'warning')
+            return redirect(request.referrer or '/booking')
+
+    booking_id = generate_booking_id(student, date_str, time_str)
+
+    conn = get_pg_connection()
+    cursor = conn.cursor()
+    booking_code = generate_booking_code(cursor)
+    print('GENERATED BOOKING CODE:', booking_code)
 
     new_booking_dates = generate_recurring_dates(
         date_str,
@@ -730,6 +788,23 @@ def update_booking(booking_id):
     except Exception:
         flash('Invalid start or end date', 'warning')
         return redirect(url_for('edit_booking', booking_id=booking_id))
+
+    if session.get('role') not in ('admin', 'trainer'):
+        ist_now = datetime.now(ZoneInfo('Asia/Kolkata')).replace(tzinfo=None)
+        if start_dt < ist_now.date():
+            flash('Cannot update booking to a past date.', 'warning')
+            return redirect(url_for('edit_booking', booking_id=booking_id))
+        try:
+            edit_time = datetime.strptime(time_str.split('-')[0].strip(), '%I:%M %p').time()
+            if start_dt == ist_now.date() and datetime.combine(start_dt, edit_time) <= ist_now:
+                flash(f'The slot time ({time_str}) for today has already passed. Please choose an upcoming time slot or future date.', 'warning')
+                return redirect(url_for('edit_booking', booking_id=booking_id))
+        except Exception:
+            pass
+
+        if package == 'Demo' and str(booking.get('package') or '') != 'Demo':
+            flash('Free Demo session is allowed only once per user. Please keep or select a regular package.', 'warning')
+            return redirect(url_for('edit_booking', booking_id=booking_id))
 
     # Default fee based on package and group discount
     session_count = None
@@ -1471,8 +1546,39 @@ def check_and_perform_auto_resumes():
     except Exception as exc:
         print("AUTO RESUME BACKGROUND CHECK ERROR:", exc)
 
+def check_demo_eligibility():
+    phone = "".join(c for c in (request.args.get('phone') or request.form.get('phone') or session.get('phone') or '') if c.isdigit())
+    name = (request.args.get('name') or request.args.get('student') or request.form.get('name') or request.form.get('student') or session.get('user_name') or '').strip()
+
+    if not phone and not name:
+        return jsonify({'eligible': True})
+
+    chk_conn = get_pg_connection()
+    chk_cur = chk_conn.cursor()
+    chk_cur.execute("""
+        SELECT id, booking_code, student_name FROM bookings
+        WHERE LOWER(package) = 'demo'
+          AND (
+              (LENGTH(%s) >= 10 AND (owner_phone LIKE %s OR owner_phone LIKE %s))
+              OR (LENGTH(%s) > 0 AND (
+                  LOWER(TRIM(student_name)) = LOWER(TRIM(%s))
+                  OR LOWER(TRIM(owner_name)) = LOWER(TRIM(%s))
+                  OR LOWER(TRIM(created_by)) = LOWER(TRIM(%s))
+              ))
+          )
+        LIMIT 1
+    """, (
+        phone, f"%{phone[-10:]}", f"{phone[-10:]}%",
+        name, name, name, name
+    ))
+    row = chk_cur.fetchone()
+    chk_conn.close()
+    return jsonify({'eligible': not bool(row)})
+
+
 def register_bookings_routes(app):
     app.add_url_rule('/book', endpoint='book', view_func=book, methods=['POST'])
+    app.add_url_rule('/api/check_demo_eligibility', endpoint='check_demo_eligibility', view_func=check_demo_eligibility, methods=['GET', 'POST'])
     app.add_url_rule('/edit/<booking_id>', endpoint='edit_booking', view_func=edit_booking)
     app.add_url_rule('/update/<booking_id>', endpoint='update_booking', view_func=update_booking, methods=['POST'])
     app.add_url_rule('/booking/pause', endpoint='pause_booking', view_func=pause_booking, methods=['POST'])
@@ -1899,16 +2005,24 @@ def renew_booking():
         flash('Original booking not found', 'danger')
         return redirect('/my-bookings')
         
+    package = original.get('package', 'Single')
+    if package == 'Demo' or original.get('package') == 'Demo':
+        flash('Demo class is valid only once. Please select a regular package (Single Day or Monthly) to continue training.', 'warning')
+        return redirect(f'/booking?renew_from={booking_id}&package=Monthly')
+
+    ist_tz = ZoneInfo('Asia/Kolkata')
+    ist_now = datetime.now(ist_tz).replace(tzinfo=None)
+    ist_today = ist_now.date()
+
     try:
         selected_date = datetime.strptime(start_date, "%Y-%m-%d").date()
-        if selected_date < datetime.today().date():
-            flash("Cannot book past dates")
+        if selected_date < ist_today:
+            flash("Cannot book past dates", 'warning')
             return redirect('/my-bookings')
     except Exception:
         flash("Invalid start date", 'warning')
         return redirect('/my-bookings')
         
-    package = original.get('package', 'Single')
     selected_days = original.get('selected_days', '')
     
     # Ensure correct day for Single/Demo
@@ -1934,12 +2048,19 @@ def renew_booking():
     # Validate duplicate/conflicts
     time_str = original.get('time', '')
     try:
-        booking_time = datetime.strptime(time_str, '%I:%M %p')
+        booking_time = datetime.strptime(time_str.split('-')[0].strip(), '%I:%M %p')
     except Exception:
-        flash('Invalid time format')
+        flash('Invalid time format', 'warning')
         return redirect('/my-bookings')
 
+    if selected_date == ist_today:
+        slot_dt = datetime.combine(selected_date, booking_time.time())
+        if slot_dt <= ist_now:
+            flash(f'The slot time ({time_str}) for today has already passed. Please select an upcoming date and time slot.', 'warning')
+            return redirect(f'/booking?renew_from={booking_id}')
+
     new_booking_dates = generate_recurring_dates(start_date, end_date, selected_days)
+    trainer_username = original.get('trainer_username', 'asdf').strip().lower()
     trainer_username = original.get('trainer_username', 'asdf').strip().lower()
     new_location = original.get('location', '').strip().lower()
     student = original.get('student', '')

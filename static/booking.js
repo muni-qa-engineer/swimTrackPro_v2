@@ -400,6 +400,13 @@ function generateTimeSlots() {
 
   const startHour = 6;
   const endHour = 21;
+  const isToday = selectedDate === getTodayDate();
+  const timeSlotHelp = document.getElementById('timeSlotHelp');
+  if (timeSlotHelp) {
+    timeSlotHelp.classList.add('d-none');
+    const spanEl = timeSlotHelp.querySelector('span');
+    if (spanEl) spanEl.textContent = '';
+  }
 
   for (let hour = startHour; hour <= endHour; hour++) {
     for (let min of [0, 15, 30, 45]) {
@@ -420,6 +427,11 @@ function generateTimeSlots() {
 
       slotDate.setHours(hour, min, 0, 0);
 
+      // Skip slots that have already passed today
+      if (isToday && slotDate <= now) {
+        continue;
+      }
+
       const displayHour = hour % 12 || 12;
       const displayMin = String(min).padStart(2, '0');
       const ampm = hour >= 12 ? 'PM' : 'AM';
@@ -435,12 +447,6 @@ function generateTimeSlots() {
       option.value = label;
       option.textContent = label;
 
-      const isToday = selectedDate === getTodayDate();
-
-      if (isToday && slotDate <= now) {
-        option.disabled = true;
-      }
-
       timeSelect.appendChild(option);
     }
   }
@@ -448,9 +454,22 @@ function generateTimeSlots() {
   if (timeSelect.options.length === 0) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'No slots available';
+    option.textContent = isToday
+      ? '-- All slots for today have passed. Select a future date --'
+      : '-- No slots available for this coach --';
     option.disabled = true;
+    option.selected = true;
     timeSelect.appendChild(option);
+    timeSelect.value = '';
+    if (timeSlotHelp) {
+      const spanEl = timeSlotHelp.querySelector('span');
+      if (spanEl) {
+        spanEl.textContent = isToday
+          ? 'No upcoming time slots remain for today. Please select tomorrow or a future start date.'
+          : 'This coach has no available slots on the selected date. Please pick another coach or date.';
+      }
+      timeSlotHelp.classList.remove('d-none');
+    }
   } else {
     // Try to restore previous selection if valid
     let restored = false;
@@ -1004,13 +1023,21 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // 1. Pre-fill Package
         if (pkgSelect) {
-            pkgSelect.value = window.renewBookingData.package;
+            let targetPkg = window.renewBookingData.package;
+            if (window.HAS_USED_DEMO && targetPkg === 'Demo') {
+                targetPkg = 'Monthly';
+            }
+            pkgSelect.value = targetPkg;
             pkgSelect.dispatchEvent(new Event('change', { bubbles: true }));
         }
 
-        // 2. Pre-fill Start Date
+        // 2. Pre-fill Start Date (never allow past dates)
         if (startDateInput && window.renewBookingData.start_date) {
-            startDateInput.value = window.renewBookingData.start_date;
+            const todayStr = getTodayDate();
+            startDateInput.min = todayStr;
+            startDateInput.value = window.renewBookingData.start_date >= todayStr
+                ? window.renewBookingData.start_date
+                : todayStr;
             startDateInput.dispatchEvent(new Event('change', { bubbles: true }));
         }
 
@@ -1054,13 +1081,27 @@ document.addEventListener('DOMContentLoaded', () => {
             selectTrainer();
         }
 
-        // 7. Pre-fill Time Slot
+        // 7. Pre-fill Time Slot (only if still valid/upcoming)
         if (window.renewBookingData.time) {
             const selectTime = () => {
                 const timeSelect = document.getElementById('timeSelect');
                 if (timeSelect && timeSelect.options.length > 0) {
-                    timeSelect.value = window.renewBookingData.time;
-                    timeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    const matchOpt = [...timeSelect.options].find(
+                        opt => opt.value === window.renewBookingData.time && !opt.disabled
+                    );
+                    if (matchOpt) {
+                        timeSelect.value = window.renewBookingData.time;
+                        timeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    } else {
+                        const helpEl = document.getElementById('timeSlotHelp');
+                        if (helpEl && startDateInput && startDateInput.value === getTodayDate()) {
+                            const spanEl = helpEl.querySelector('span');
+                            if (spanEl && !spanEl.textContent) {
+                                spanEl.textContent = `Your previous slot (${window.renewBookingData.time}) has passed for today. Please choose another available slot or a future date.`;
+                            }
+                            helpEl.classList.remove('d-none');
+                        }
+                    }
                 } else {
                     setTimeout(selectTime, 100);
                 }

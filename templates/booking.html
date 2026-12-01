@@ -154,8 +154,8 @@
                     <div class="form-group">
                         <label for="packageSelect" class="form-label">Select Package <span class="text-danger">*</span></label>
                         <select name="package" class="form-control" id="packageSelect" required style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); color: white;">
-                                                        <option value="Demo">Demo Class</option>
-                            <option value="Single">Single Session</option>
+                            <option value="Demo" {% if has_used_demo %}disabled{% endif %}>Demo Class{% if has_used_demo %} (Already Availed - Once Per User){% endif %}</option>
+                            <option value="Single" {% if has_used_demo %}selected{% endif %}>Single Session</option>
                             <option value="Monthly">Monthly Pack</option>
                             <option value="Custom">Custom Duration</option>
                             <option value="3_months">Long Term (3 Months)</option>
@@ -179,6 +179,9 @@
                         <label for="timeSelect" class="form-label">Preferred Time <span class="text-danger">*</span></label>
                         <select name="time" id="timeSelect" class="form-control" required style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); color: white;">
                         </select>
+                        <div id="timeSlotHelp" class="text-warning small mt-1 d-none" style="font-size: 0.78rem;">
+                            <i class="fa-solid fa-clock me-1"></i> <span></span>
+                        </div>
                     </div>
                     
                     <div class="form-group" id="endDateContainer" style="display:none;">
@@ -395,6 +398,8 @@
     // Inject pricing configuration for frontend validation
     window.LONG_TERM_PACKAGES = {{ packages_json|safe if packages_json else 'null' }};
     window.SWIMTRACK_PRICING_CONFIG = {{ pricing_config|tojson|safe if pricing_config else '{}' }};
+    window.HAS_USED_DEMO = {{ 'true' if has_used_demo else 'false' }};
+    window.PRESELECTED_PACKAGE = {{ (preselected_package or '') | tojson }};
 </script>
 <script src="{{ url_for('static', filename='js/pricingEngine.js') }}?v=20261123_custom_v5"></script>
 <script src="{{ url_for('static', filename='common.js') }}?v=20261123_custom_v5"></script>
@@ -918,8 +923,9 @@
             }
 
             const timeSelect = document.getElementById('timeSelect');
-            if (!timeSelect || !timeSelect.value || timeSelect.value.trim() === '') {
-                showBookingAlert('<strong>Time required:</strong> Please select a preferred training time slot.');
+            const selectedTimeOpt = timeSelect && timeSelect.selectedIndex >= 0 ? timeSelect.options[timeSelect.selectedIndex] : null;
+            if (!timeSelect || !timeSelect.value || timeSelect.value.trim() === '' || (selectedTimeOpt && selectedTimeOpt.disabled)) {
+                showBookingAlert('<strong>Valid time slot required:</strong> No upcoming time slot is selected. Please select a future date or an available coach time slot.');
                 if (timeSelect) timeSelect.focus();
                 return;
             }

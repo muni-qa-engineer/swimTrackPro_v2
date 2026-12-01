@@ -3546,19 +3546,81 @@ document.addEventListener('DOMContentLoaded', initGallery);
         if (daysWarn) daysWarn.classList.add('d-none');
         clearQbError();
 
-        // Default start date to tomorrow if not set
-        if (startDateInput && !startDateInput.value) {
-            const tmrw = new Date();
-            tmrw.setDate(tmrw.getDate() + 1);
-            const yyyy = tmrw.getFullYear();
-            const mm = String(tmrw.getMonth() + 1).padStart(2, '0');
-            const dd = String(tmrw.getDate()).padStart(2, '0');
-            startDateInput.min = `${yyyy}-${mm}-${dd}`;
-            startDateInput.value = `${yyyy}-${mm}-${dd}`;
+        // Set min date to today and default start date to tomorrow if not set
+        const today = new Date();
+        const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        if (startDateInput) {
+            startDateInput.min = todayStr;
+            if (!startDateInput.value) {
+                const tmrw = new Date();
+                tmrw.setDate(tmrw.getDate() + 1);
+                const yyyy = tmrw.getFullYear();
+                const mm = String(tmrw.getMonth() + 1).padStart(2, '0');
+                const dd = String(tmrw.getDate()).padStart(2, '0');
+                startDateInput.value = `${yyyy}-${mm}-${dd}`;
+            }
         }
 
+        updateQbAvailableTimeSlots();
         updateQbScheduleAndFee();
         qbModalInstance.show();
+    }
+
+    function updateQbAvailableTimeSlots() {
+        const qbTimeEl = document.getElementById('qbTime');
+        const qbCoachEl = document.getElementById('qbCoach');
+        const qbDateEl = document.getElementById('qbStartDate');
+        if (!qbTimeEl) return;
+
+        const prevVal = qbTimeEl.value;
+        const selectedDate = (qbDateEl && qbDateEl.value) ? qbDateEl.value : '';
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const isToday = selectedDate === todayStr;
+
+        const defaultSlots = ['06:00 AM', '07:00 AM', '08:00 AM', '09:00 AM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM'];
+        let slots = defaultSlots;
+        if (qbCoachEl && qbCoachEl.value) {
+            const selOpt = qbCoachEl.options[qbCoachEl.selectedIndex];
+            const rawSlots = selOpt ? selOpt.getAttribute('data-slots') : '';
+            if (rawSlots && rawSlots.trim()) {
+                try {
+                    const parsed = JSON.parse(rawSlots);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        slots = parsed;
+                    }
+                } catch (e) {}
+            }
+        }
+
+        qbTimeEl.innerHTML = '';
+        let addedCount = 0;
+        for (const s of slots) {
+            if (isToday) {
+                const mins = parseTimeToMinutes(s);
+                if (mins !== null) {
+                    const slotDt = new Date();
+                    slotDt.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+                    if (slotDt <= now) continue;
+                }
+            }
+            const opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s;
+            qbTimeEl.appendChild(opt);
+            addedCount++;
+        }
+
+        if (addedCount === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = isToday ? 'No slots left today' : 'No slots available';
+            opt.disabled = true;
+            opt.selected = true;
+            qbTimeEl.appendChild(opt);
+        } else if (prevVal && [...qbTimeEl.options].some(o => o.value === prevVal && !o.disabled)) {
+            qbTimeEl.value = prevVal;
+        }
     }
 
     // Live Contact Number & Password Validation
@@ -3914,7 +3976,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
     }
 
     if (qbPackage) qbPackage.addEventListener('change', updateQbScheduleAndFee);
-    if (qbStartDate) qbStartDate.addEventListener('change', updateQbScheduleAndFee);
+    if (qbStartDate) qbStartDate.addEventListener('change', () => { updateQbAvailableTimeSlots(); updateQbScheduleAndFee(); });
     if (qbEndDate) qbEndDate.addEventListener('change', updateQbScheduleAndFee);
 
     // ==========================================
@@ -4011,7 +4073,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
     const qbLocationInput = document.getElementById('qbLocation');
     const qbStudentInput = document.getElementById('qbStudent');
 
-    if (qbCoach) qbCoach.addEventListener('change', () => { updateQbScheduleAndFee(); checkQbConflicts(); });
+    if (qbCoach) qbCoach.addEventListener('change', () => { updateQbAvailableTimeSlots(); updateQbScheduleAndFee(); checkQbConflicts(); });
     if (qbTime) qbTime.addEventListener('change', checkQbConflicts);
     if (qbLocationInput) {
         qbLocationInput.addEventListener('input', checkQbConflicts);
@@ -4166,6 +4228,13 @@ document.addEventListener('DOMContentLoaded', initGallery);
             if (!coachVal) {
                 showQbError('Please select an assigned coach.');
                 document.getElementById('qbCoach')?.focus();
+                return;
+            }
+
+            const timeVal = (document.getElementById('qbTime')?.value || '').trim();
+            if (!timeVal) {
+                showQbError('No upcoming time slot is available for the selected date. Please pick a future date or another coach.');
+                document.getElementById('qbTime')?.focus();
                 return;
             }
 

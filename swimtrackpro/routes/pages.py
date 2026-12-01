@@ -181,8 +181,11 @@ def register_page_routes(app, *, get_pg_connection, load_data):
         if renew_from_id:
             booking_obj = next((b for b in data.get('bookings', []) if str(b.get('id')) == str(renew_from_id)), None)
             if booking_obj:
+                pkg_val = booking_obj.get('package')
+                if pkg_val == 'Demo':
+                    pkg_val = 'Monthly'
                 renew_booking = {
-                    'package': booking_obj.get('package'),
+                    'package': pkg_val,
                     'start_date': renew_start_date or booking_obj.get('start_date'),
                     'end_date': booking_obj.get('end_date'),
                     'time': booking_obj.get('time'),
@@ -195,8 +198,37 @@ def register_page_routes(app, *, get_pg_connection, load_data):
                     'fee': booking_obj.get('fee')
                 }
 
+        # Check if user has already availed a Demo session
+        current_clean_phone = "".join(c for c in (session.get("phone") or "") if c.isdigit())
+        current_sess_user = (session.get("user_name") or "").strip()
+        has_used_demo = False
+        if current_clean_phone or current_sess_user:
+            demo_conn = get_pg_connection()
+            demo_cur = demo_conn.cursor()
+            demo_cur.execute("""
+                SELECT 1 FROM bookings
+                WHERE LOWER(package) = 'demo'
+                  AND (
+                      (LENGTH(%s) >= 10 AND (owner_phone LIKE %s OR owner_phone LIKE %s))
+                      OR (LENGTH(%s) > 0 AND (
+                          LOWER(TRIM(student_name)) = LOWER(TRIM(%s))
+                          OR LOWER(TRIM(owner_name)) = LOWER(TRIM(%s))
+                          OR LOWER(TRIM(created_by)) = LOWER(TRIM(%s))
+                      ))
+                  )
+                LIMIT 1
+            """, (
+                current_clean_phone, f"%{current_clean_phone[-10:]}", f"{current_clean_phone[-10:]}%",
+                current_sess_user, current_sess_user, current_sess_user, current_sess_user
+            ))
+            if demo_cur.fetchone():
+                has_used_demo = True
+            demo_conn.close()
+
         packages = get_all_packages()
         preselected_package = request.args.get('package', '')
+        if has_used_demo and preselected_package == 'Demo':
+            preselected_package = 'Monthly'
         
         return render_template(
             "booking.html",
@@ -212,7 +244,8 @@ def register_page_routes(app, *, get_pg_connection, load_data):
             packages=packages,
             preselected_package=preselected_package,
             packages_json=json.dumps(packages),
-            pricing_config=get_pricing_config_dict()
+            pricing_config=get_pricing_config_dict(),
+            has_used_demo=has_used_demo
         )
 
     @login_required

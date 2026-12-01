@@ -50,22 +50,25 @@ class TestDemoBookingAndGuestAccordion(unittest.TestCase):
             self.assertIn('Free Demo', html)
 
     def test_demo_booking_route_redirect_target(self):
-        """Verify Issue 2: Submitting a Demo booking redirects to /my-bookings?booking_success=true."""
+        """Verify Issue 2: Submitting a first-time Demo booking redirects to /my-bookings?booking_success=true."""
+        import uuid
+        import random
+        unique_suffix = uuid.uuid4().hex[:6]
+        unique_swimmer = f"DemoTester {unique_suffix}"
+        unique_phone = f"9{random.randint(100000000, 999999999)}"
+
         with self.client.session_transaction() as sess:
             sess['role'] = 'guest'
-            sess['phone'] = '9133851400'
-            sess['user_name'] = 'Munisekhar'
-            sess['id_number'] = 'STPS0090'
+            sess['phone'] = unique_phone
+            sess['user_name'] = unique_swimmer
+            sess['id_number'] = 'STPS9999'
 
         from datetime import datetime, timedelta
         future_date = (datetime.today() + timedelta(days=2)).strftime('%Y-%m-%d')
 
-        import uuid
-        unique_swimmer = f"DemoTester {uuid.uuid4().hex[:6]}"
-
         form_data = {
             'student': unique_swimmer,
-            'phone': '9133851400',
+            'phone': unique_phone,
             'package': 'Demo',
             'date': future_date,
             'time': '07:00 AM',
@@ -74,10 +77,18 @@ class TestDemoBookingAndGuestAccordion(unittest.TestCase):
             'trainer_username': 'asdf'
         }
 
-        res = self.client.post('/book', data=form_data, follow_redirects=False)
-        # Should redirect to /my-bookings?booking_success=true
-        self.assertEqual(res.status_code, 302)
-        self.assertIn('/my-bookings?booking_success=true', res.headers.get('Location', ''))
+        try:
+            res = self.client.post('/book', data=form_data, follow_redirects=False)
+            self.assertEqual(res.status_code, 302)
+            self.assertIn('/my-bookings?booking_success=true', res.headers.get('Location', ''))
+        finally:
+            from swimtrackpro.runtime import get_pg_connection
+            conn = get_pg_connection()
+            cur = conn.cursor()
+            cur.execute("DELETE FROM bookings WHERE student_name = %s OR owner_phone = %s", (unique_swimmer, unique_phone))
+            cur.execute("DELETE FROM students WHERE student_name = %s OR owner_phone = %s", (unique_swimmer, unique_phone))
+            conn.commit()
+            conn.close()
 
 if __name__ == '__main__':
     unittest.main()
