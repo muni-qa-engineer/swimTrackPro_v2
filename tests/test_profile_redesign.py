@@ -162,5 +162,71 @@ class TestProfileRedesign(unittest.TestCase):
         self.assertIn("ADMIN OVERRIDE MODE", tr_html)
         self.assertIn("Professional Coaching Title", tr_html)
 
+    def test_guest_missing_email_shows_not_verified_and_updates_when_saved(self):
+        import random
+        import uuid
+        from swimtrackpro.runtime import get_pg_connection
+
+        test_phone = f"9{random.randint(100000000, 999999999)}"
+        test_name = f"NoEmailGuest_{uuid.uuid4().hex[:6]}"
+        test_email = f"verified_{uuid.uuid4().hex[:6]}@example.com"
+        test_bid = f"test-prof-{uuid.uuid4().hex[:8]}"
+
+        conn = get_pg_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO bookings (
+                id, booking_code, student_name, created_by, start_date, end_date,
+                package, selected_days, location, persons, time, fee, status,
+                payment_request, owner_name, owner_phone, email, trainer_username
+            ) VALUES (%s, %s, %s, %s, '2026-12-10', '2026-12-10', 'Single', 'Thursday', 'Pool', 1, '07:00 AM', 750, 'Paid', 'paid', %s, %s, '', 'asdf')
+        """, (test_bid, f"STP{random.randint(10000, 99999)}", test_name, test_name, test_name, test_phone))
+        conn.commit()
+        conn.close()
+
+        try:
+            with self.client.session_transaction() as sess:
+                sess['role'] = 'guest'
+                sess['phone'] = test_phone
+                sess['user_name'] = test_name
+                sess['id_number'] = 'STPS9991'
+
+            res = self.client.get('/profile')
+            self.assertEqual(res.status_code, 200)
+            html = res.data.decode('utf-8')
+            self.assertNotIn('devansh@example.com', html)
+            self.assertIn('MAIL NOT VERIFIED', html)
+
+            # Update email in Profile -> marks verified and backfills bookings
+            res_post = self.client.post('/profile', data={
+                'name': test_name,
+                'phone': test_phone,
+                'email': test_email,
+                'skill_level': 'Beginner',
+            }, follow_redirects=True)
+            self.assertEqual(res_post.status_code, 200)
+            post_html = res_post.data.decode('utf-8')
+            self.assertIn(test_email, post_html)
+            self.assertNotIn('MAIL NOT VERIFIED', post_html)
+
+            conn = get_pg_connection()
+            cur = conn.cursor()
+            cur.execute("SELECT email, email_verified FROM swimmer_profiles WHERE phone = %s", (test_phone,))
+            prof_row = cur.fetchone()
+            self.assertIsNotNone(prof_row)
+            self.assertEqual(prof_row[0], test_email)
+            self.assertTrue(prof_row[1])
+            cur.execute("SELECT email FROM bookings WHERE id = %s", (test_bid,))
+            self.assertEqual(cur.fetchone()[0], test_email)
+            conn.close()
+        finally:
+            conn = get_pg_connection()
+            cur = conn.cursor()
+            cur.execute("DELETE FROM bookings WHERE id = %s OR owner_phone = %s", (test_bid, test_phone))
+            cur.execute("DELETE FROM swimmer_profiles WHERE phone = %s", (test_phone,))
+            cur.execute("DELETE FROM user_activity WHERE phone = %s", (test_phone,))
+            conn.commit()
+            conn.close()
+
 if __name__ == '__main__':
     unittest.main()

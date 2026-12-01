@@ -459,13 +459,22 @@
                         </div>
                     </div>
 
+                    {% set swimmer_reg_email = (swimmer.email or '')|trim %}
                     <div class="mb-3">
                         <label class="form-label">Registered Email Address</label>
                         <div class="d-flex align-items-center justify-content-between p-2.5 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);">
                             <div class="min-w-0">
-                                <span class="text-white small fw-bold text-truncate d-block"><i class="fa-solid fa-envelope me-2 text-primary"></i>{{ swimmer.email or session.get('email') or 'devansh@example.com' }}</span>
+                                {% if swimmer_reg_email %}
+                                <span class="text-white small fw-bold text-truncate d-block"><i class="fa-solid fa-envelope me-2 text-primary"></i>{{ swimmer_reg_email }}</span>
+                                {% else %}
+                                <span class="text-muted small d-block"><i class="fa-solid fa-envelope me-2 text-muted"></i></span>
+                                {% endif %}
                             </div>
+                            {% if swimmer_reg_email and swimmer.email_verified %}
                             <span class="badge bg-success/20 text-success small flex-shrink-0 ms-2"><i class="fa-solid fa-check me-1"></i> VERIFIED</span>
+                            {% else %}
+                            <span class="badge bg-warning/20 text-warning small flex-shrink-0 ms-2"><i class="fa-solid fa-circle-exclamation me-1"></i> MAIL NOT VERIFIED</span>
+                            {% endif %}
                         </div>
                     </div>
 

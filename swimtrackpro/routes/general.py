@@ -202,16 +202,17 @@ def profile_page():
 
             # Admin-only overrides
             account_status = request.form.get("account_status", "Active").strip() if current_role == "admin" else None
+            email_verified_val = bool(email)
 
             cursor.execute("""
                 INSERT INTO swimmer_profiles (
-                    phone, name, dob, gender, email, address, city, state, pincode,
+                    phone, name, dob, gender, email, email_verified, address, city, state, pincode,
                     preferred_location, skill_level, experience, swimming_goals,
                     training_type, preferred_days, preferred_time, swimmer_type,
                     height, emergency_name, emergency_phone, medical_notes,
                     account_status, updated_at
                 ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s, %s,
@@ -222,6 +223,7 @@ def profile_page():
                     dob = EXCLUDED.dob,
                     gender = EXCLUDED.gender,
                     email = EXCLUDED.email,
+                    email_verified = EXCLUDED.email_verified,
                     address = EXCLUDED.address,
                     city = EXCLUDED.city,
                     state = EXCLUDED.state,
@@ -241,7 +243,7 @@ def profile_page():
                     account_status = CASE WHEN %s IS NOT NULL THEN %s ELSE swimmer_profiles.account_status END,
                     updated_at = CURRENT_TIMESTAMP
             """, (
-                swimmer_phone, name, dob, gender, email, address, city, state, pincode,
+                swimmer_phone, name, dob, gender, email, email_verified_val, address, city, state, pincode,
                 preferred_location, skill_level, experience, goals,
                 training_type, days, preferred_time, swimmer_type,
                 height, emergency_name, emergency_phone, medical_notes,
@@ -257,10 +259,21 @@ def profile_page():
                     WHERE owner_phone = %s
                 """, (name, skill_level, swimmer_phone))
 
-            # If user is updating their own profile, sync session user_name
-            if current_role == "guest" and name:
-                session["user_name"] = name
-                cursor.execute("UPDATE user_activity SET user_name = %s WHERE phone = %s", (name, swimmer_phone))
+            # Backfill missing email in bookings so recovery/notifications can use it
+            if email:
+                cursor.execute("""
+                    UPDATE bookings
+                    SET email = %s
+                    WHERE owner_phone = %s
+                      AND (email IS NULL OR TRIM(email) = '')
+                """, (email, swimmer_phone))
+
+            # If user is updating their own profile, sync session user_name and email
+            if current_role == "guest":
+                if name:
+                    session["user_name"] = name
+                    cursor.execute("UPDATE user_activity SET user_name = %s WHERE phone = %s", (name, swimmer_phone))
+                session["email"] = email
 
             conn.commit()
             flash("Swimmer Profile updated successfully!", "success")
