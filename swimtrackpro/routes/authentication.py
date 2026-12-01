@@ -67,13 +67,14 @@ def _lookup_guest_account_by_phone(cursor, raw_phone):
             seen_swimmers.add(s_name.lower())
             swimmers.append(s_name)
 
-    # 2. Check bookings (owner_name, student_name, email)
+    # 2. Check bookings (owner_name, student_name, email) - ignore abandoned unconfirmed drafts
     cursor.execute(
         """
         SELECT owner_name, student_name, email, owner_phone
         FROM bookings
         WHERE (owner_phone = %s OR owner_phone LIKE %s)
           AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
+          AND NOT (COALESCE(status, '') = 'unconfirmed' AND COALESCE(payment_request, '') = 'unconfirmed')
         ORDER BY id DESC
         """,
         (clean_10, like_pat),
@@ -954,6 +955,46 @@ def register_authentication_routes(
         endpoint="guest_recovery_send_otp",
         view_func=guest_recovery_send_otp,
         methods=["POST"],
+    )
+    def guest_check_phone_status():
+        payload = request.get_json(silent=True) or request.form or request.args
+        raw_phone = (payload.get("phone") or "").strip()
+        clean_phone = _clean_digits(raw_phone)
+
+        from services.validation_service import validate_contact_number
+        is_valid_phone, phone_err = validate_contact_number(clean_phone)
+        if not is_valid_phone:
+            return jsonify({"success": False, "valid": False, "error": phone_err}), 400
+
+        conn = get_pg_connection()
+        cursor = conn.cursor()
+        try:
+            account = _lookup_guest_account_by_phone(cursor, clean_phone)
+        finally:
+            conn.close()
+
+        if account["is_blocked"]:
+            return jsonify({
+                "success": True,
+                "valid": True,
+                "exists": True,
+                "is_blocked": True,
+                "status": "blocked",
+            })
+
+        return jsonify({
+            "success": True,
+            "valid": True,
+            "exists": bool(account["found"]),
+            "is_blocked": False,
+            "status": "existing" if account["found"] else "new",
+        })
+
+    app.add_url_rule(
+        "/api/guest/check-phone-status",
+        endpoint="guest_check_phone_status",
+        view_func=guest_check_phone_status,
+        methods=["GET", "POST"],
     )
     app.add_url_rule(
         "/api/guest/recovery/verify-otp",

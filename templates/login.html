@@ -3011,6 +3011,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
                 <label class="qb-label">Mobile Number<span class="text-danger">*</span></label>
                 <input type="tel" name="phone" id="qbPhone" class="form-control qb-input" placeholder="10-digit number" value="{{ session.get('phone', '') }}" maxlength="10" required autocomplete="tel">
                 <div id="qbPhoneError" class="text-danger small mt-0.5 d-none" style="font-size: 0.75rem;"></div>
+                <div id="qbPhoneStatus" class="d-none mt-1" style="font-size: 0.74rem;"></div>
               </div>
             </div>
 
@@ -3587,6 +3588,9 @@ document.addEventListener('DOMContentLoaded', initGallery);
 
         updateQbAvailableTimeSlots();
         updateQbScheduleAndFee();
+        if (typeof checkQbPhoneStatus === 'function' && qbPhone && qbPhone.value.length === 10) {
+            checkQbPhoneStatus(qbPhone.value);
+        }
         qbModalInstance.show();
     }
 
@@ -3650,6 +3654,91 @@ document.addEventListener('DOMContentLoaded', initGallery);
     // Live Contact Number & Password Validation
     const qbPhone = document.getElementById('qbPhone');
     const qbPhoneError = document.getElementById('qbPhoneError');
+    const qbPhoneStatus = document.getElementById('qbPhoneStatus');
+    const qbIsUserLoggedIn = {{ 'true' if session.get('user_name') else 'false' }};
+    let qbPhoneExistsState = 'unknown'; // 'unknown' | 'new' | 'existing' | 'blocked'
+    let qbLastCheckedPhone = '';
+
+    window.switchQbToLogin = function() {
+        const enteredPhone = (qbPhone?.value || '').replace(/\D/g, '').slice(0, 10);
+        closeQuickBookingModal();
+        if (typeof activateGuestMode === 'function') {
+            activateGuestMode(true);
+        }
+        if (phoneInput && enteredPhone) {
+            phoneInput.value = enteredPhone;
+        }
+        if (typeof openLoginModal === 'function') {
+            openLoginModal();
+        }
+        setTimeout(() => {
+            if (nameInput && !nameInput.value) {
+                nameInput.focus();
+            }
+        }, 350);
+    };
+
+    async function checkQbPhoneStatus(phoneVal) {
+        if (!qbPhoneStatus || qbIsUserLoggedIn) return;
+        const clean = (phoneVal || '').replace(/\D/g, '');
+        if (clean.length !== 10) {
+            qbPhoneExistsState = 'unknown';
+            qbLastCheckedPhone = '';
+            qbPhoneStatus.classList.add('d-none');
+            qbPhoneStatus.innerHTML = '';
+            return;
+        }
+        const validRes = validateQbPhone(clean);
+        if (!validRes.valid) {
+            qbPhoneExistsState = 'unknown';
+            qbPhoneStatus.classList.add('d-none');
+            qbPhoneStatus.innerHTML = '';
+            return;
+        }
+        if (clean === qbLastCheckedPhone && qbPhoneExistsState !== 'unknown') {
+            return;
+        }
+        qbLastCheckedPhone = clean;
+        qbPhoneStatus.classList.remove('d-none');
+        qbPhoneStatus.innerHTML = '<span class="text-muted"><i class="fa-solid fa-spinner fa-spin me-1"></i>Checking number...</span>';
+
+        try {
+            const resp = await fetch('/api/guest/check-phone-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone: clean })
+            });
+            const data = await resp.json();
+            if ((qbPhone?.value || '').replace(/\D/g, '') !== clean) return;
+
+            if (!resp.ok || !data.success) {
+                qbPhoneExistsState = 'unknown';
+                qbPhoneStatus.classList.add('d-none');
+                return;
+            }
+            if (data.status === 'blocked') {
+                qbPhoneExistsState = 'blocked';
+                qbPhoneStatus.innerHTML = '<span class="text-danger fw-semibold"><i class="fa-solid fa-ban me-1"></i>Account suspended</span>';
+            } else if (data.status === 'existing') {
+                qbPhoneExistsState = 'existing';
+                qbPhoneStatus.innerHTML = `
+                    <div class="p-2 rounded-2 mt-1" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #92400e; font-size: 0.72rem; line-height: 1.35;">
+                        <div class="fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i>User already exists</div>
+                        <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
+                            <a href="javascript:void(0)" onclick="switchQbToLogin()" class="fw-semibold text-primary text-decoration-underline">Log in</a>
+                            <span>&bull;</span>
+                            <a href="/guest-forgot-details" class="fw-semibold text-primary text-decoration-underline">Find login details?</a>
+                        </div>
+                    </div>`;
+            } else {
+                qbPhoneExistsState = 'new';
+                qbPhoneStatus.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>New user</span>';
+            }
+        } catch (err) {
+            qbPhoneExistsState = 'unknown';
+            qbPhoneStatus.classList.add('d-none');
+        }
+    }
 
     function validateQbPhone(val) {
         const cleaned = (val || '').replace(/\D/g, '');
@@ -3709,11 +3798,19 @@ document.addEventListener('DOMContentLoaded', initGallery);
                         qbPhoneError.innerText = res.message;
                         qbPhoneError.classList.remove('d-none');
                     }
+                    if (qbPhoneStatus) qbPhoneStatus.classList.add('d-none');
                 } else {
                     if (qbPhoneError) qbPhoneError.classList.add('d-none');
+                    checkQbPhoneStatus(this.value);
                 }
             } else {
+                qbPhoneExistsState = 'unknown';
+                qbLastCheckedPhone = '';
                 if (qbPhoneError) qbPhoneError.classList.add('d-none');
+                if (qbPhoneStatus) {
+                    qbPhoneStatus.classList.add('d-none');
+                    qbPhoneStatus.innerHTML = '';
+                }
             }
         });
 
@@ -3727,6 +3824,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
                     }
                 } else {
                     if (qbPhoneError) qbPhoneError.classList.add('d-none');
+                    checkQbPhoneStatus(this.value);
                 }
             }
         });
@@ -4244,6 +4342,17 @@ document.addEventListener('DOMContentLoaded', initGallery);
                     qbPhoneError.innerText = phoneCheck.message;
                     qbPhoneError.classList.remove('d-none');
                 }
+                qbPhone?.focus();
+                return;
+            }
+
+            if (!qbIsUserLoggedIn && qbPhoneExistsState === 'existing') {
+                showQbError('User already exists with this mobile number. Please log in first or click "Find login details?".');
+                qbPhone?.focus();
+                return;
+            }
+            if (!qbIsUserLoggedIn && qbPhoneExistsState === 'blocked') {
+                showQbError('Your account has been suspended by the administrator.');
                 qbPhone?.focus();
                 return;
             }

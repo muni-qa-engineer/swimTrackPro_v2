@@ -180,6 +180,83 @@ class TestGuestForgotDetails(unittest.TestCase):
         self.assertEqual(match_res.status_code, 200)
         self.assertEqual(mock_send_email.call_count, 1)
 
+    def test_live_phone_status_endpoint_and_ui_presence(self):
+        # New number
+        res_new = self.client.post('/api/guest/check-phone-status', json={'phone': self.test_phone})
+        self.assertEqual(res_new.status_code, 200)
+        d_new = res_new.get_json()
+        self.assertEqual(d_new['status'], 'new')
+        self.assertFalse(d_new['exists'])
+
+        # Existing number
+        self._seed_guest(email=self.test_email)
+        res_ex = self.client.post('/api/guest/check-phone-status', json={'phone': self.test_phone})
+        self.assertEqual(res_ex.status_code, 200)
+        d_ex = res_ex.get_json()
+        self.assertEqual(d_ex['status'], 'existing')
+        self.assertTrue(d_ex['exists'])
+        self.assertNotIn(self.test_user, str(d_ex))
+        self.assertNotIn(self.test_email, str(d_ex))
+
+        # Invalid number
+        res_bad = self.client.post('/api/guest/check-phone-status', json={'phone': '1234567890'})
+        self.assertEqual(res_bad.status_code, 400)
+
+        # UI contains live check containers on Quick Booking (/) and /booking
+        home = self.client.get('/')
+        self.assertIn(b'qbPhoneStatus', home.data)
+        self.assertIn(b'/api/guest/check-phone-status', home.data)
+
+        bk_page = self.client.get('/booking')
+        self.assertEqual(bk_page.status_code, 200)
+        self.assertIn(b'bookingPhoneStatus', bk_page.data)
+        self.assertIn(b'/api/guest/check-phone-status', bk_page.data)
+
+    def test_unauthenticated_booking_blocks_existing_phone_but_allows_logged_in(self):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        future_date = (datetime.now(ZoneInfo('Asia/Kolkata')).date() + timedelta(days=3)).strftime('%Y-%m-%d')
+
+        self._seed_guest(email=self.test_email)
+
+        # Unauthenticated booking with existing phone is blocked cleanly
+        res_unauth = self.client.post('/book', data={
+            'student': f"{self.test_user} Sibling",
+            'phone': self.test_phone,
+            'package': 'Single',
+            'date': future_date,
+            'time': '08:00 AM',
+            'persons': '1',
+            'location': 'Pool',
+            'trainer_username': 'asdf',
+            'is_ajax': 'true',
+        })
+        self.assertEqual(res_unauth.status_code, 400)
+        payload = res_unauth.get_json()
+        self.assertTrue(payload.get('existing_user'))
+        self.assertIn('already exists', payload.get('error', '').lower())
+
+        # Logged-in guest booking with their own existing phone succeeds
+        with self.client.session_transaction() as sess:
+            sess['role'] = 'guest'
+            sess['user_name'] = self.test_user
+            sess['phone'] = self.test_phone
+            sess['id_number'] = 'STPS8888'
+
+        res_auth = self.client.post('/book', data={
+            'student': f"{self.test_user} Sibling",
+            'phone': self.test_phone,
+            'package': 'Single',
+            'date': future_date,
+            'time': '08:00 AM',
+            'persons': '1',
+            'location': 'Pool',
+            'trainer_username': 'asdf',
+            'is_ajax': 'true',
+        })
+        self.assertEqual(res_auth.status_code, 200)
+        self.assertTrue(res_auth.get_json().get('success'))
+
 
 if __name__ == '__main__':
     unittest.main()

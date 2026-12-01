@@ -152,6 +152,28 @@ def book():
     else:
         owner_phone = session.get('phone') or 'unconfirmed'
 
+    # If user is not logged in, prevent creating orphan/conflicting accounts on an already-registered phone
+    if not session.get('user_name') and len(owner_phone) >= 10:
+        from swimtrackpro.routes.authentication import _lookup_guest_account_by_phone
+        ex_conn = get_pg_connection()
+        ex_cur = ex_conn.cursor()
+        try:
+            existing_acc = _lookup_guest_account_by_phone(ex_cur, owner_phone)
+        finally:
+            ex_conn.close()
+        if existing_acc.get('is_blocked'):
+            err_msg = 'Your account has been suspended by the administrator.'
+            if is_ajax:
+                return jsonify({'success': False, 'error': err_msg}), 403
+            flash(err_msg, 'danger')
+            return redirect(request.referrer or '/booking')
+        if existing_acc.get('found'):
+            err_msg = 'User already exists with this mobile number. Please log in first (or use Find my Login Details) to book under your account.'
+            if is_ajax:
+                return jsonify({'success': False, 'error': err_msg, 'existing_user': True}), 400
+            flash(err_msg, 'warning')
+            return redirect(url_for('index', login='true', role='guest', prefill_phone=owner_phone[-10:]))
+
     # Enforce Demo session is strictly once per user / contact number / swimmer
     if package == 'Demo':
         sess_phone = "".join(c for c in (session.get('phone') or '') if c.isdigit())
