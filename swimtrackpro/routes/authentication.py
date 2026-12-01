@@ -1,6 +1,157 @@
 """Authentication routes with legacy URL and endpoint compatibility."""
 
-from flask import flash, redirect, request, render_template, session, url_for
+import re
+import secrets
+from datetime import datetime, timedelta
+from flask import flash, jsonify, redirect, request, render_template, session, url_for
+
+
+def _clean_digits(val):
+    return "".join(c for c in str(val or "") if c.isdigit())
+
+
+def _mask_email(email):
+    email = (email or "").strip()
+    if "@" not in email:
+        return ""
+    local, domain = email.split("@", 1)
+    if len(local) <= 2:
+        masked_local = local[0] + "***" if local else "***"
+    else:
+        masked_local = local[:2] + ("*" * min(4, len(local) - 3)) + local[-1]
+    return f"{masked_local}@{domain}"
+
+
+def _lookup_guest_account_by_phone(cursor, raw_phone):
+    """Look up a guest account across bookings, students, swimmer_profiles, and user_activity."""
+    clean_10 = _clean_digits(raw_phone)[-10:]
+    like_pat = f"%{clean_10}"
+
+    def _matches_phone(p_val):
+        s = str(p_val or "")
+        if s.upper().startswith("ARCHIVED"):
+            return False
+        d = _clean_digits(s)
+        return len(d) >= 10 and d[-10:] == clean_10
+
+    is_blocked = False
+    found = False
+    primary_username = ""
+    fallback_username = ""
+    stored_email = ""
+    id_number = ""
+    swimmers = []
+    seen_swimmers = set()
+
+    # 1. Check students (owner_name & blocked status)
+    cursor.execute(
+        """
+        SELECT owner_name, student_name, owner_phone, COALESCE(is_blocked, FALSE)
+        FROM students
+        WHERE (owner_phone = %s OR owner_phone LIKE %s)
+          AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
+        """,
+        (clean_10, like_pat),
+    )
+    for row in cursor.fetchall():
+        if not _matches_phone(row[2]):
+            continue
+        found = True
+        if row[3]:
+            is_blocked = True
+        o_name = (row[0] or "").strip()
+        s_name = (row[1] or "").strip()
+        if o_name and not primary_username:
+            primary_username = o_name
+        if s_name and s_name.lower() not in seen_swimmers:
+            seen_swimmers.add(s_name.lower())
+            swimmers.append(s_name)
+
+    # 2. Check bookings (owner_name, student_name, email)
+    cursor.execute(
+        """
+        SELECT owner_name, student_name, email, owner_phone
+        FROM bookings
+        WHERE (owner_phone = %s OR owner_phone LIKE %s)
+          AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
+        ORDER BY id DESC
+        """,
+        (clean_10, like_pat),
+    )
+    for row in cursor.fetchall():
+        if not _matches_phone(row[3]):
+            continue
+        found = True
+        o_name = (row[0] or "").strip()
+        s_name = (row[1] or "").strip()
+        b_email = (row[2] or "").strip()
+        if o_name and not primary_username:
+            primary_username = o_name
+        if s_name and s_name.lower() not in seen_swimmers:
+            seen_swimmers.add(s_name.lower())
+            swimmers.append(s_name)
+        if b_email and "@" in b_email and not stored_email:
+            stored_email = b_email
+
+    # 3. Check swimmer_profiles (authoritative profile email if present)
+    try:
+        cursor.execute(
+            """
+            SELECT name, email, phone
+            FROM swimmer_profiles
+            WHERE phone = %s OR phone LIKE %s
+            """,
+            (clean_10, like_pat),
+        )
+        for row in cursor.fetchall():
+            if not _matches_phone(row[2]):
+                continue
+            found = True
+            p_name = (row[0] or "").strip()
+            p_email = (row[1] or "").strip()
+            if p_name and not fallback_username:
+                fallback_username = p_name
+            if p_email and "@" in p_email:
+                stored_email = p_email
+                break
+    except Exception:
+        pass
+
+    # 4. Check user_activity (id_number & fallback guest username)
+    cursor.execute(
+        """
+        SELECT user_name, id_number, phone
+        FROM user_activity
+        WHERE LOWER(role) = 'guest'
+          AND (phone = %s OR phone LIKE %s)
+        ORDER BY current_login DESC
+        """,
+        (clean_10, like_pat),
+    )
+    for row in cursor.fetchall():
+        if not _matches_phone(row[2]):
+            continue
+        found = True
+        u_name = (row[0] or "").strip()
+        u_id = (row[1] or "").strip()
+        if u_name and not fallback_username:
+            fallback_username = u_name
+        if u_id and not id_number:
+            id_number = u_id
+
+    username = primary_username or fallback_username
+    if username:
+        username = " ".join(w.capitalize() for w in username.split())
+
+    return {
+        "found": found,
+        "is_blocked": is_blocked,
+        "phone": clean_10,
+        "username": username,
+        "id_number": id_number,
+        "swimmers": swimmers,
+        "stored_email": stored_email,
+    }
 
 
 def register_authentication_routes(
@@ -514,6 +665,302 @@ def register_authentication_routes(
         
         flash("Password reset successfully! You can now login with your new password.", "success")
         return redirect(url_for("login"))
+
+    def guest_forgot_details():
+        return render_template("guest_forgot_details.html")
+
+    def _get_json_or_form():
+        return request.get_json(silent=True) or request.form
+
+    def guest_recovery_lookup():
+        payload = _get_json_or_form()
+        raw_phone = (payload.get("phone") or "").strip()
+        clean_phone = _clean_digits(raw_phone)
+
+        from services.validation_service import validate_contact_number
+        is_valid_phone, phone_err = validate_contact_number(clean_phone)
+        if not is_valid_phone:
+            return jsonify({"success": False, "error": phone_err}), 400
+
+        conn = get_pg_connection()
+        cursor = conn.cursor()
+        try:
+            account = _lookup_guest_account_by_phone(cursor, clean_phone)
+        finally:
+            conn.close()
+
+        if account["is_blocked"]:
+            return jsonify({
+                "success": False,
+                "error": "Your account has been suspended by the administrator.",
+            }), 403
+
+        if not account["found"]:
+            return jsonify({
+                "success": False,
+                "found": False,
+                "error": "No existing account or booking found with this mobile number. You can sign in as a new guest or book a session.",
+            }), 404
+
+        stored_email = account["stored_email"]
+        return jsonify({
+            "success": True,
+            "found": True,
+            "has_email": bool(stored_email),
+            "masked_email": _mask_email(stored_email) if stored_email else None,
+        })
+
+    def guest_recovery_send_otp():
+        payload = _get_json_or_form()
+        raw_phone = (payload.get("phone") or "").strip()
+        clean_phone = _clean_digits(raw_phone)
+        email = (payload.get("email") or "").strip()
+
+        from services.validation_service import validate_contact_number
+        is_valid_phone, phone_err = validate_contact_number(clean_phone)
+        if not is_valid_phone:
+            return jsonify({"success": False, "error": phone_err}), 400
+
+        if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            return jsonify({"success": False, "error": "Please enter a valid email address."}), 400
+
+        conn = get_pg_connection()
+        cursor = conn.cursor()
+        try:
+            account = _lookup_guest_account_by_phone(cursor, clean_phone)
+            if account["is_blocked"]:
+                return jsonify({
+                    "success": False,
+                    "error": "Your account has been suspended by the administrator.",
+                }), 403
+
+            if not account["found"]:
+                return jsonify({
+                    "success": False,
+                    "error": "No existing account or booking found with this mobile number.",
+                }), 404
+
+            stored_email = account["stored_email"]
+            if stored_email and email.lower() != stored_email.lower():
+                return jsonify({
+                    "success": False,
+                    "error": f"This phone number is already linked to {_mask_email(stored_email)}. Please enter your registered email address to receive the OTP.",
+                }), 400
+
+            target_email = stored_email or email
+            now_dt = datetime.now()
+            cooldown_cutoff = now_dt + timedelta(minutes=9, seconds=30)
+            cursor.execute(
+                """
+                SELECT id FROM password_reset_otps
+                WHERE LOWER(email) = LOWER(%s) AND expires_at > %s
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (target_email, cooldown_cutoff),
+            )
+            if cursor.fetchone():
+                return jsonify({
+                    "success": False,
+                    "error": "An OTP was just sent. Please wait 30 seconds before requesting another one.",
+                }), 429
+
+            otp = str(secrets.randbelow(900000) + 100000)
+            expires_at = now_dt + timedelta(minutes=10)
+
+            cursor.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s)", (target_email,))
+            cursor.execute(
+                "INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (%s, %s, %s)",
+                (target_email, otp, expires_at),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        from services.email_service import send_email
+
+        html_content = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;">
+            <h2 style="color: #06b6d4; margin-top: 0;">SwimTrackPro Email Verification</h2>
+            <p>Hi Swimmer,</p>
+            <p>Use the 6-digit OTP below to verify your email and retrieve your Guest Login details:</p>
+            <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; text-align: center; background: #1e293b; color: #38bdf8; padding: 14px; border-radius: 8px; margin: 16px 0;">
+                {otp}
+            </div>
+            <p style="font-size: 13px; color: #94a3b8;">This OTP will expire in 10 minutes. If you did not request this, you can safely ignore this email.</p>
+        </div>
+        """
+
+        send_email(
+            subject="SwimTrackPro Guest Login Verification OTP",
+            html_content=html_content,
+            to_email=target_email,
+            to_name=account["username"] or "Guest Swimmer",
+        )
+
+        return jsonify({
+            "success": True,
+            "email_masked": _mask_email(target_email),
+            "email_already_in_db": bool(stored_email),
+            "message": f"A 6-digit verification OTP has been sent to {_mask_email(target_email)}.",
+        })
+
+    def guest_recovery_verify_otp():
+        payload = _get_json_or_form()
+        raw_phone = (payload.get("phone") or "").strip()
+        clean_phone = _clean_digits(raw_phone)
+        email = (payload.get("email") or "").strip()
+        otp = (payload.get("otp") or "").strip()
+
+        from services.validation_service import validate_contact_number
+        is_valid_phone, phone_err = validate_contact_number(clean_phone)
+        if not is_valid_phone:
+            return jsonify({"success": False, "error": phone_err}), 400
+
+        if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            return jsonify({"success": False, "error": "Please enter a valid email address."}), 400
+
+        if not re.match(r"^\d{6}$", otp):
+            return jsonify({"success": False, "error": "Please enter a valid 6-digit OTP."}), 400
+
+        conn = get_pg_connection()
+        cursor = conn.cursor()
+        try:
+            account = _lookup_guest_account_by_phone(cursor, clean_phone)
+            if account["is_blocked"]:
+                return jsonify({
+                    "success": False,
+                    "error": "Your account has been suspended by the administrator.",
+                }), 403
+
+            if not account["found"]:
+                return jsonify({
+                    "success": False,
+                    "error": "No existing account or booking found with this mobile number.",
+                }), 404
+
+            stored_email = account["stored_email"]
+            if stored_email and email.lower() != stored_email.lower():
+                return jsonify({
+                    "success": False,
+                    "error": f"This phone number is linked to {_mask_email(stored_email)}. Please verify with that email.",
+                }), 400
+
+            target_email = stored_email or email
+            cursor.execute(
+                """
+                SELECT id FROM password_reset_otps
+                WHERE LOWER(email) = LOWER(%s) AND otp = %s AND expires_at > %s
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (target_email, otp, datetime.now()),
+            )
+            valid_otp = cursor.fetchone()
+            if not valid_otp:
+                return jsonify({
+                    "success": False,
+                    "error": "Invalid or expired OTP. Please check the code or request a new one.",
+                }), 400
+
+            # Consume OTPs for this email
+            cursor.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s)", (target_email,))
+
+            # Save / verify email in swimmer_profiles and backfill missing booking emails
+            clean_10 = account["phone"]
+            like_pat = f"%{clean_10}"
+            cursor.execute(
+                """
+                INSERT INTO swimmer_profiles (phone, name, email, email_verified, phone_verified, updated_at)
+                VALUES (%s, %s, %s, TRUE, TRUE, CURRENT_TIMESTAMP)
+                ON CONFLICT (phone) DO UPDATE SET
+                    email = COALESCE(NULLIF(TRIM(swimmer_profiles.email), ''), EXCLUDED.email),
+                    name = COALESCE(NULLIF(TRIM(swimmer_profiles.name), ''), EXCLUDED.name),
+                    email_verified = TRUE,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (clean_10, account["username"], target_email),
+            )
+
+            cursor.execute(
+                """
+                UPDATE bookings
+                SET email = %s
+                WHERE (owner_phone = %s OR owner_phone LIKE %s)
+                  AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
+                  AND (email IS NULL OR TRIM(email) = '')
+                """,
+                (target_email, clean_10, like_pat),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        from services.email_service import send_email
+
+        swimmers_str = ", ".join(account["swimmers"]) if account["swimmers"] else "None linked yet"
+        id_row_html = (
+            f"<tr><td style='padding:6px 0; color:#94a3b8;'>Digital ID</td><td style='padding:6px 0; font-weight:bold; color:#38bdf8;'>{account['id_number']}</td></tr>"
+            if account["id_number"]
+            else ""
+        )
+        details_html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 540px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;">
+            <h2 style="color: #06b6d4; margin-top: 0;">Your SwimTrackPro Guest Login Details</h2>
+            <p>Hi {account['username'] or 'Swimmer'},</p>
+            <p>Your email has been verified. Use the details below on the Guest Login Gateway:</p>
+            <table style="width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; padding: 14px; margin: 16px 0;">
+                <tr><td style="padding: 8px 12px; color: #94a3b8;">Username</td><td style="padding: 8px 12px; font-weight: bold; color: #ffffff;">{account['username'] or '--'}</td></tr>
+                <tr><td style="padding: 8px 12px; color: #94a3b8;">Mobile Number</td><td style="padding: 8px 12px; font-weight: bold; color: #ffffff;">{account['phone']}</td></tr>
+                {id_row_html}
+                <tr><td style="padding: 8px 12px; color: #94a3b8;">Swimmer(s)</td><td style="padding: 8px 12px; color: #e2e8f0;">{swimmers_str}</td></tr>
+            </table>
+            <p style="font-size: 13px; color: #94a3b8;">Please enter your <strong>Username</strong> and <strong>Mobile Number</strong> exactly as shown above when logging in as Guest.</p>
+        </div>
+        """
+
+        send_email(
+            subject="Your SwimTrackPro Guest Login Details",
+            html_content=details_html,
+            to_email=target_email,
+            to_name=account["username"] or "Guest Swimmer",
+        )
+
+        return jsonify({
+            "success": True,
+            "email_saved_new": not bool(stored_email),
+            "login_details": {
+                "username": account["username"],
+                "phone": account["phone"],
+                "id_number": account["id_number"],
+                "swimmers": account["swimmers"],
+                "email": target_email,
+            },
+            "message": f"Email verified! Your login details have been sent to {target_email}.",
+        })
+
+    app.add_url_rule(
+        "/guest-forgot-details",
+        endpoint="guest_forgot_details",
+        view_func=guest_forgot_details,
+        methods=["GET"],
+    )
+    app.add_url_rule(
+        "/api/guest/recovery/lookup",
+        endpoint="guest_recovery_lookup",
+        view_func=guest_recovery_lookup,
+        methods=["POST"],
+    )
+    app.add_url_rule(
+        "/api/guest/recovery/send-otp",
+        endpoint="guest_recovery_send_otp",
+        view_func=guest_recovery_send_otp,
+        methods=["POST"],
+    )
+    app.add_url_rule(
+        "/api/guest/recovery/verify-otp",
+        endpoint="guest_recovery_verify_otp",
+        view_func=guest_recovery_verify_otp,
+        methods=["POST"],
+    )
 
     app.add_url_rule(
         "/login",

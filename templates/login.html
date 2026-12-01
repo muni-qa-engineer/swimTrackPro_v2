@@ -2660,6 +2660,9 @@ document.addEventListener('DOMContentLoaded', initGallery);
                             Remember me
                         </label>
                     </div>
+                    <div id="guestForgotDetailsContainer">
+                        <a href="/guest-forgot-details" style="font-size: 0.85rem; color: var(--color-primary); text-decoration: none;">Find my Login Details?</a>
+                    </div>
                     <div id="forgotPasswordContainer" class="d-none">
                         <a href="/forgot-password" style="font-size: 0.85rem; color: var(--color-primary); text-decoration: none;">Forgot Password?</a>
                     </div>
@@ -3351,6 +3354,8 @@ document.addEventListener('DOMContentLoaded', initGallery);
         
         const forgotPwd = document.getElementById('forgotPasswordContainer');
         if (forgotPwd) forgotPwd.classList.remove('d-none');
+        const guestForgot = document.getElementById('guestForgotDetailsContainer');
+        if (guestForgot) guestForgot.classList.add('d-none');
 
         phoneInput.required = false;
         passwordInput.required = true;
@@ -3378,6 +3383,8 @@ document.addEventListener('DOMContentLoaded', initGallery);
         
         const forgotPwd = document.getElementById('forgotPasswordContainer');
         if (forgotPwd) forgotPwd.classList.add('d-none');
+        const guestForgot = document.getElementById('guestForgotDetailsContainer');
+        if (guestForgot) guestForgot.classList.remove('d-none');
 
         phoneInput.required = true;
         passwordInput.required = false;
@@ -3408,6 +3415,11 @@ document.addEventListener('DOMContentLoaded', initGallery);
         phoneInput.required = false;
         passwordInput.required = true;
         
+        const forgotPwd = document.getElementById('forgotPasswordContainer');
+        if (forgotPwd) forgotPwd.classList.add('d-none');
+        const guestForgot = document.getElementById('guestForgotDetailsContainer');
+        if (guestForgot) guestForgot.classList.add('d-none');
+
         submitBtn.querySelector('span').textContent = 'Login as Admin';
         nameInput.focus();
     }
@@ -3471,6 +3483,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
         const params = new URLSearchParams(window.location.search);
         const activeRole = params.get('role');
         const prefillName = params.get('prefill_name');
+        const prefillPhone = params.get('prefill_phone');
         if (activeRole === 'trainer') {
             activateTrainerMode();
             openLoginModal();
@@ -3478,11 +3491,17 @@ document.addEventListener('DOMContentLoaded', initGallery);
             activateAdminMode();
             openLoginModal();
         } else {
-            const hasPrefill = Boolean(prefillName || (nameInput && nameInput.value));
+            const hasPrefill = Boolean(prefillName || prefillPhone || (nameInput && nameInput.value));
             activateGuestMode(hasPrefill);
+            if (prefillName && nameInput) {
+                nameInput.value = prefillName;
+            }
+            if (prefillPhone && phoneInput) {
+                phoneInput.value = prefillPhone.replace(/\D/g, '').slice(0, 10);
+            }
             if (params.get('login') === 'true' || activeRole || hasPrefill) {
                 openLoginModal();
-                if (hasPrefill && phoneInput) {
+                if (hasPrefill && phoneInput && !phoneInput.value) {
                     setTimeout(() => {
                         phoneInput.focus();
                     }, 400);

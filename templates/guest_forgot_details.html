@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block title %}Find Guest Login Details - SwimTrackPro{% endblock %}
+
+{% block content %}
+<div class="d-flex py-5" style="min-height: 82vh; align-items: center;">
+    <div class="container d-flex justify-content-center align-items-center">
+        <div class="col-12 col-md-8 col-lg-5">
+            <div class="glass-panel p-4 p-md-5 animate-slide-up">
+                <div class="text-center mb-4">
+                    <div class="profile-avatar-container" style="width:62px; height:62px; font-size:24px; background: rgba(6, 182, 212, 0.12); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(6, 182, 212, 0.25); margin-bottom: 1rem;">
+                        <i class="fa-solid fa-user-check text-primary"></i>
+                    </div>
+                    <h3 class="font-display text-white mb-2" style="font-size: 1.5rem;">Find My Login Details</h3>
+                    <p class="text-muted small mb-0">Recover your Guest Username &amp; Digital ID via mobile lookup and email OTP verification.</p>
+                </div>
+
+                <!-- Progress Stepper -->
+                <div class="d-flex justify-content-between align-items-center mb-4 px-2" style="font-size: 0.78rem;">
+                    <span id="badgeStep1" class="badge bg-primary text-dark px-2 py-1">1. Phone</span>
+                    <span class="text-muted">—</span>
+                    <span id="badgeStep2" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">2. Email</span>
+                    <span class="text-muted">—</span>
+                    <span id="badgeStep3" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">3. OTP</span>
+                    <span class="text-muted">—</span>
+                    <span id="badgeStep4" class="badge bg-secondary bg-opacity-25 text-muted px-2 py-1">4. Details</span>
+                </div>
+
+                <!-- Alert Banner -->
+                <div id="recoveryAlert" class="alert d-none py-2 px-3 mb-3" role="alert" style="font-size: 0.85rem;"></div>
+
+                <!-- STEP 1: Phone Number Lookup -->
+                <div id="recoveryStep1">
+                    <div class="form-group mb-4">
+                        <label for="recPhone" class="form-label">Registered 10-Digit Mobile Number <span class="text-danger">*</span></label>
+                        <div style="display: flex;">
+                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-phone text-muted"></i></span>
+                            <input type="tel" id="recPhone" class="form-control" placeholder="Enter 10-digit mobile number" maxlength="10" inputmode="numeric" autofocus style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+                        </div>
+                    </div>
+                    <button type="button" id="btnLookupPhone" class="btn btn-primary w-100 py-3">
+                        <span>Check Account</span> <i class="fa-solid fa-magnifying-glass ms-1" style="font-size: 0.85rem;"></i>
+                    </button>
+                </div>
+
+                <!-- STEP 2: Email Verification / Capture -->
+                <div id="recoveryStep2" class="d-none">
+                    <div id="emailStatusBanner" class="p-3 rounded-3 mb-3 small" style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); color: #bae6fd;"></div>
+                    <div class="form-group mb-4">
+                        <label for="recEmail" class="form-label">Email Address <span class="text-danger">*</span></label>
+                        <div style="display: flex;">
+                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-envelope text-muted"></i></span>
+                            <input type="email" id="recEmail" class="form-control" placeholder="Enter your email address" style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="btnBackToStep1" class="btn btn-outline-light py-3 px-3">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <button type="button" id="btnSendOtp" class="btn btn-primary flex-grow-1 py-3">
+                            <span>Send Verification OTP</span> <i class="fa-solid fa-paper-plane ms-1" style="font-size: 0.85rem;"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: OTP Input -->
+                <div id="recoveryStep3" class="d-none">
+                    <p id="otpSentNote" class="text-muted small mb-3"></p>
+                    <div class="form-group mb-3">
+                        <label for="recOtp" class="form-label">6-Digit Verification OTP <span class="text-danger">*</span></label>
+                        <div style="display: flex;">
+                            <span class="btn btn-secondary" style="border-top-right-radius: 0; border-bottom-right-radius: 0; border: 1px solid rgba(255,255,255,0.1); border-right: none; padding: 0 1rem; display: flex; align-items: center; background: rgba(0,0,0,0.2);"><i class="fa-solid fa-hashtag text-muted"></i></span>
+                            <input type="text" id="recOtp" class="form-control" placeholder="Enter 6-digit OTP" maxlength="6" inputmode="numeric" style="border-top-left-radius: 0; border-bottom-left-radius: 0; letter-spacing: 3px; font-weight: 600;">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <button type="button" id="btnChangeEmail" class="btn btn-link btn-sm text-muted p-0 text-decoration-none">Change email</button>
+                        <button type="button" id="btnResendOtp" class="btn btn-link btn-sm text-primary p-0 text-decoration-none">Resend OTP</button>
+                    </div>
+                    <button type="button" id="btnVerifyOtp" class="btn btn-primary w-100 py-3">
+                        <span>Verify &amp; Send Details</span> <i class="fa-solid fa-circle-check ms-1" style="font-size: 0.85rem;"></i>
+                    </button>
+                </div>
+
+                <!-- STEP 4: Recovered Login Details -->
+                <div id="recoveryStep4" class="d-none">
+                    <div class="p-3 rounded-3 mb-4" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
+                        <div class="text-success fw-bold mb-2"><i class="fa-solid fa-envelope-circle-check me-1"></i> Details Sent to Your Email!</div>
+                        <div class="small text-muted mb-3" id="recoveredEmailConfirm"></div>
+                        <div class="d-flex flex-column gap-2" style="font-size: 0.9rem;">
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
+                                <span class="text-muted">Guest Username:</span>
+                                <strong class="text-white" id="recResUsername">--</strong>
+                            </div>
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
+                                <span class="text-muted">Mobile Number:</span>
+                                <strong class="text-white" id="recResPhone">--</strong>
+                            </div>
+                            <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2" id="recResIdRow">
+                                <span class="text-muted">Digital ID:</span>
+                                <strong class="text-primary" id="recResId">--</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Swimmer(s):</span>
+                                <strong class="text-white text-end" id="recResSwimmers">--</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="/" id="btnLoginNowRecovered" class="btn btn-primary w-100 py-3">
+                        <i class="fa-solid fa-right-to-bracket me-2"></i> Login Now with Recovered Details
+                    </a>
+                </div>
+
+                <div class="text-center mt-4">
+                    <a href="{{ url_for('index', login='true', role='guest') }}" class="text-decoration-none small text-muted">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back to Guest Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const stepEls = [
+        document.getElementById('recoveryStep1'),
+        document.getElementById('recoveryStep2'),
+        document.getElementById('recoveryStep3'),
+        document.getElementById('recoveryStep4')
+    ];
+    const badgeEls = [
+        document.getElementById('badgeStep1'),
+        document.getElementById('badgeStep2'),
+        document.getElementById('badgeStep3'),
+        document.getElementById('badgeStep4')
+    ];
+    const alertBox = document.getElementById('recoveryAlert');
+    const recPhone = document.getElementById('recPhone');
+    const recEmail = document.getElementById('recEmail');
+    const recOtp = document.getElementById('recOtp');
+    const btnLookup = document.getElementById('btnLookupPhone');
+    const btnSendOtp = document.getElementById('btnSendOtp');
+    const btnVerifyOtp = document.getElementById('btnVerifyOtp');
+    const btnResendOtp = document.getElementById('btnResendOtp');
+
+    let state = {
+        phone: '',
+        email: '',
+        hasEmailInDb: false,
+        maskedEmail: null,
+        resendTimer: null
+    };
+
+    function showAlert(msg, type = 'danger') {
+        alertBox.className = `alert alert-${type} py-2 px-3 mb-3`;
+        alertBox.innerHTML = msg;
+        alertBox.classList.remove('d-none');
+    }
+
+    function clearAlert() {
+        alertBox.classList.add('d-none');
+        alertBox.innerHTML = '';
+    }
+
+    function goToStep(stepNum) {
+        clearAlert();
+        stepEls.forEach((el, idx) => {
+            if (el) el.classList.toggle('d-none', idx + 1 !== stepNum);
+        });
+        badgeEls.forEach((b, idx) => {
+            if (!b) return;
+            if (idx + 1 < stepNum) {
+                b.className = 'badge bg-success text-white px-2 py-1';
+            } else if (idx + 1 === stepNum) {
+                b.className = 'badge bg-primary text-dark px-2 py-1';
+            } else {
+                b.className = 'badge bg-secondary bg-opacity-25 text-muted px-2 py-1';
+            }
+        });
+    }
+
+    function setLoading(btn, isLoading, defaultHtml) {
+        if (!btn) return;
+        btn.disabled = isLoading;
+        btn.innerHTML = isLoading
+            ? '<i class="fa-solid fa-spinner fa-spin me-1"></i> Please wait...'
+            : defaultHtml;
+    }
+
+    function startResendCooldown(seconds = 30) {
+        if (state.resendTimer) clearInterval(state.resendTimer);
+        let remaining = seconds;
+        btnResendOtp.disabled = true;
+        btnResendOtp.textContent = `Resend in ${remaining}s`;
+        state.resendTimer = setInterval(() => {
+            remaining--;
+            if (remaining <= 0) {
+                clearInterval(state.resendTimer);
+                state.resendTimer = null;
+                btnResendOtp.disabled = false;
+                btnResendOtp.textContent = 'Resend OTP';
+            } else {
+                btnResendOtp.textContent = `Resend in ${remaining}s`;
+            }
+        }, 1000);
+    }
+
+    if (recPhone) {
+        recPhone.addEventListener('input', () => {
+            recPhone.value = recPhone.value.replace(/\D/g, '').slice(0, 10);
+        });
+        recPhone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                btnLookup.click();
+            }
+        });
+    }
+
+    if (recOtp) {
+        recOtp.addEventListener('input', () => {
+            recOtp.value = recOtp.value.replace(/\D/g, '').slice(0, 6);
+        });
+        recOtp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                btnVerifyOtp.click();
+            }
+        });
+    }
+
+    // Step 1: Lookup phone
+    btnLookup.addEventListener('click', async () => {
+        clearAlert();
+        const phone = (recPhone.value || '').trim();
+        if (!/^\d{10}$/.test(phone)) {
+            showAlert('Please enter a valid 10-digit mobile number.');
+            recPhone.focus();
+            return;
+        }
+
+        const orig = btnLookup.innerHTML;
+        setLoading(btnLookup, true, orig);
+        try {
+            const resp = await fetch('/api/guest/recovery/lookup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showAlert(data.error || 'Could not locate an account with that mobile number.');
+                return;
+            }
+            state.phone = phone;
+            state.hasEmailInDb = Boolean(data.has_email);
+            state.maskedEmail = data.masked_email || null;
+
+            const statusBanner = document.getElementById('emailStatusBanner');
+            if (state.hasEmailInDb && state.maskedEmail) {
+                statusBanner.innerHTML = `<i class="fa-solid fa-shield-halved me-1"></i> Account found! Please enter your registered email address (<strong>${state.maskedEmail}</strong>) to receive a verification OTP.`;
+            } else {
+                statusBanner.innerHTML = `<i class="fa-solid fa-envelope-open-text me-1"></i> Account found! No email is saved for this phone number yet. Enter your email below — we will verify it via OTP and save it for future recovery.`;
+            }
+            goToStep(2);
+            setTimeout(() => recEmail.focus(), 100);
+        } catch (err) {
+            showAlert('Network error while checking mobile number. Please try again.');
+        } finally {
+            setLoading(btnLookup, false, orig);
+        }
+    });
+
+    document.getElementById('btnBackToStep1')?.addEventListener('click', () => goToStep(1));
+    document.getElementById('btnChangeEmail')?.addEventListener('click', () => goToStep(2));
+
+    async function requestOtp() {
+        clearAlert();
+        const email = (recEmail.value || '').trim();
+        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+            showAlert('Please enter a valid email address.');
+            recEmail.focus();
+            return;
+        }
+        const orig = btnSendOtp.innerHTML;
+        setLoading(btnSendOtp, true, orig);
+        try {
+            const resp = await fetch('/api/guest/recovery/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone: state.phone, email })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showAlert(data.error || 'Failed to send OTP.');
+                return;
+            }
+            state.email = email;
+            document.getElementById('otpSentNote').innerHTML = `Enter the 6-digit OTP sent to <strong>${data.email_masked}</strong>. Valid for 10 minutes.`;
+            recOtp.value = '';
+            goToStep(3);
+            startResendCooldown(30);
+            setTimeout(() => recOtp.focus(), 100);
+        } catch (err) {
+            showAlert('Network error while sending OTP. Please try again.');
+        } finally {
+            setLoading(btnSendOtp, false, orig);
+        }
+    }
+
+    btnSendOtp.addEventListener('click', requestOtp);
+    btnResendOtp.addEventListener('click', requestOtp);
+
+    // Step 3: Verify OTP & Display Details
+    btnVerifyOtp.addEventListener('click', async () => {
+        clearAlert();
+        const otp = (recOtp.value || '').trim();
+        if (!/^\d{6}$/.test(otp)) {
+            showAlert('Please enter the 6-digit OTP.');
+            recOtp.focus();
+            return;
+        }
+
+        const orig = btnVerifyOtp.innerHTML;
+        setLoading(btnVerifyOtp, true, orig);
+        try {
+            const resp = await fetch('/api/guest/recovery/verify-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    phone: state.phone,
+                    email: state.email,
+                    otp
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showAlert(data.error || 'OTP verification failed.');
+                return;
+            }
+
+            const d = data.login_details || {};
+            document.getElementById('recResUsername').textContent = d.username || '--';
+            document.getElementById('recResPhone').textContent = d.phone || state.phone;
+
+            const idRow = document.getElementById('recResIdRow');
+            const idEl = document.getElementById('recResId');
+            if (d.id_number) {
+                idEl.textContent = d.id_number;
+                idRow.classList.remove('d-none');
+            } else {
+                idRow.classList.add('d-none');
+            }
+
+            const swimmers = Array.isArray(d.swimmers) && d.swimmers.length > 0 ? d.swimmers.join(', ') : '--';
+            document.getElementById('recResSwimmers').textContent = swimmers;
+
+            const savedText = data.email_saved_new
+                ? `Your email <strong>${d.email}</strong> has been verified and saved for future use. Login details have been emailed to you.`
+                : `Your login details have been emailed to <strong>${d.email}</strong>.`;
+            document.getElementById('recoveredEmailConfirm').innerHTML = savedText;
+
+            const loginUrl = `/?login=true&role=guest&prefill_name=${encodeURIComponent(d.username || '')}&prefill_phone=${encodeURIComponent(d.phone || state.phone)}`;
+            document.getElementById('btnLoginNowRecovered').setAttribute('href', loginUrl);
+
+            goToStep(4);
+        } catch (err) {
+            showAlert('Network error while verifying OTP. Please try again.');
+        } finally {
+            setLoading(btnVerifyOtp, false, orig);
+        }
+    });
+});
+</script>
+{% endblock %}
