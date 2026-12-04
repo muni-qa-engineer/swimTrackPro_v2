@@ -1,0 +1,34 @@
+{% macro doorstep_badge(text="We Come to Your Pool • Home / Apartment / Society") %}
+<div class="stp-doorstep-badge">
+    <i class="fa-solid fa-person-swimming"></i>
+    <span>{{ text }}</span>
+</div>
+{% endmacro %}
+
+{% macro saved_location_pills(locations, input_selector="#locationInput") %}
+{% if locations %}
+<div class="stp-location-pills" data-target-input="{{ input_selector }}">
+    <span class="text-muted small align-self-center me-1"><i class="fa-solid fa-bookmark me-1 text-info"></i>Saved Pools:</span>
+    {% for loc in locations %}
+    <button type="button"
+            class="stp-location-pill"
+            onclick="(function(b){ const inp=document.querySelector('{{ input_selector }}'); if(inp){ inp.value=b.dataset.address; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); } b.parentElement.querySelectorAll('.stp-location-pill').forEach(x=>x.classList.remove('active')); b.classList.add('active'); })(this)"
+            data-address="{{ loc.address }}">
+        <i class="fa-solid fa-location-dot"></i>
+        <span>{{ loc.label or 'My Pool' }}</span>
+    </button>
+    {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro empty_state(icon, title, subtitle, cta_href="", cta_label="") %}
+<div class="stp-empty-state">
+    <i class="fa-solid {{ icon }} fa-2x mb-2 text-info opacity-75"></i>
+    <h6 class="text-white fw-bold mb-1">{{ title }}</h6>
+    <p class="small mb-3">{{ subtitle }}</p>
+    {% if cta_href and cta_label %}
+    <a href="{{ cta_href }}" class="btn btn-primary btn-sm px-3">{{ cta_label }}</a>
+    {% endif %}
+</div>
+{% endmacro %}

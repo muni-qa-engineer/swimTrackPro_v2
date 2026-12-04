@@ -1,0 +1,18 @@
+/* SwimTrackPro Design System Tokens */
+:root {
+  --stp-bg-deep: #09090b;
+  --stp-bg-surface: #0f172a;
+  --stp-bg-glass: rgba(15, 23, 42, 0.78);
+  --stp-border-subtle: rgba(255, 255, 255, 0.12);
+  --stp-border-accent: rgba(6, 182, 212, 0.4);
+  --stp-accent: #06b6d4;
+  --stp-accent-soft: rgba(6, 182, 212, 0.14);
+  --stp-success: #10b981;
+  --stp-warning: #f59e0b;
+  --stp-danger: #ef4444;
+  --stp-text-primary: #f8fafc;
+  --stp-text-muted: #94a3b8;
+  --stp-radius-sm: 8px;
+  --stp-radius-md: 14px;
+  --stp-radius-lg: 20px;
+}

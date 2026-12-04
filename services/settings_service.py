@@ -1,42 +1,12 @@
-import json
-import os
+"""Persistent database-backed application settings with in-memory TTL caching."""
+
+from repositories.notice_repo import get_app_setting, set_app_setting
 
 
-# --- Notice Board Settings Helpers and Route ---
-def get_setting(setting_key, default_value=''):
-    settings_file = os.path.join(
-        os.path.dirname(__file__),
-        'settings.json'
-    )
-
-    if not os.path.exists(settings_file):
-        return default_value
-
-    try:
-        with open(settings_file, 'r', encoding='utf-8') as f:
-            settings = json.load(f)
-        return settings.get(setting_key, default_value)
-    except Exception:
-        return default_value
+def get_setting(setting_key, default_value=""):
+    val = get_app_setting(setting_key, default_value)
+    return default_value if val is None else val
 
 
 def set_setting(setting_key, value):
-    settings_file = os.path.join(
-        os.path.dirname(__file__),
-        'settings.json'
-    )
-    settings = {}
-
-    if os.path.exists(settings_file):
-        try:
-            with open(settings_file, 'r', encoding='utf-8') as f:
-                settings = json.load(f)
-        except Exception:
-            settings = {}
-
-    settings[setting_key] = value
-
-    with open(settings_file, 'w', encoding='utf-8') as f:
-        json.dump(settings, f, ensure_ascii=False, indent=2)
-
-
+    set_app_setting(setting_key, value)

@@ -1,22 +1,21 @@
-"""Runtime dependencies shared by incrementally migrated route modules."""
+"""Runtime dependencies delegating to core.db connection pooling and targeted repositories."""
 
-_get_pg_connection = None
+from core.db import get_compat_pg_connection
+
+
 _load_data = None
 
 
-def configure(*, get_pg_connection, load_data):
-    global _get_pg_connection, _load_data
-    _get_pg_connection = get_pg_connection
+def configure(*, get_pg_connection=None, load_data=None):
+    global _load_data
     _load_data = load_data
 
 
 def get_pg_connection():
-    if _get_pg_connection is None:
-        raise RuntimeError("SwimTrackPro runtime is not configured")
-    return _get_pg_connection()
+    return get_compat_pg_connection()
 
 
 def load_data():
-    if _load_data is None:
-        raise RuntimeError("SwimTrackPro runtime is not configured")
-    return _load_data()
+    if _load_data is not None:
+        return _load_data()
+    raise RuntimeError("SwimTrackPro runtime load_data is deprecated; use targeted repositories.")

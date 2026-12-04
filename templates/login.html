@@ -3121,7 +3121,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
               <label class="qb-label">Pool Location<span class="text-danger">*</span></label>
               <div class="input-group">
                 <span class="input-group-text" style="background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; padding: 0.45rem 0.6rem;"><i class="fa-solid fa-location-dot"></i></span>
-                <input type="text" name="location" id="qbLocation" class="form-control qb-input" style="border-radius: 0 !important;" placeholder="e.g. My Home, Gachibowli" required>
+                <input type="text" name="location" id="qbLocation" class="form-control qb-input" style="border-radius: 0 !important;" placeholder="e.g. My Home Apartment / Society Pool" required>
                 <button type="button" class="btn" id="qbLocateBtn" title="Detect Current Location" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-size: 0.82rem; font-weight: 600; border-radius: 0 8px 8px 0 !important; padding: 0.45rem 0.75rem;">
                   <i class="fa-solid fa-location-crosshairs me-1"></i> Detect
                 </button>
@@ -3187,7 +3187,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
 </script>
 <script src="{{ url_for('static', filename='js/pricingEngine.js') }}?v=20261123_custom_v4"></script>
 <script>
-    window.allBookingsData = {{ all_bookings|default([])|tojson|safe }};
+    window.allBookingsData = [];
     let myModal;
     
     // DOM Element references
@@ -4116,13 +4116,16 @@ document.addEventListener('DOMContentLoaded', initGallery);
         return hour * 60 + min;
     }
 
+    let _qbConflictReqId = 0;
+
     function checkQbConflicts() {
-        const bookings = window.allBookingsData || [];
         const coach = (document.getElementById('qbCoach')?.value || '').trim().toLowerCase();
         const date = (document.getElementById('qbStartDate')?.value || '').trim();
+        const endDate = (document.getElementById('qbEndDate')?.value || date).trim();
+        const selectedDays = (document.getElementById('qbSelectedDays')?.value || '').trim();
         const time = (document.getElementById('qbTime')?.value || '').trim();
-        const loc = (document.getElementById('qbLocation')?.value || '').trim().toLowerCase();
-        const currentStudent = (document.getElementById('qbStudent')?.value || '').trim().toLowerCase();
+        const loc = (document.getElementById('qbLocation')?.value || '').trim();
+        const currentStudent = (document.getElementById('qbStudent')?.value || '').trim();
 
         const warnEl = document.getElementById('qbLocationConflictWarning');
         const warnMsg = document.getElementById('qbLocationConflictMsg');
@@ -4135,59 +4138,31 @@ document.addEventListener('DOMContentLoaded', initGallery);
         groupEl.classList.add('d-none');
         if (submitBtn) submitBtn.disabled = false;
 
-        if (!coach || !date || !time) return;
+        if (!coach || !date || !time || !loc || !window.SwimUI) return;
 
-        const timeMinutes = parseTimeToMinutes(time);
-        if (timeMinutes === null) return;
-
-        let locationConflict = false;
-        let suggestedTime = '';
-        const groupSwimmers = new Set();
-
-        for (const b of bookings) {
-            if ((b.trainer_username || '').toLowerCase() !== coach) continue;
-            
-            const calDates = Array.isArray(b.calendar_dates) ? b.calendar_dates : [];
-            const hasDate = calDates.includes(date) || (b.start_date && b.start_date === date);
-            if (!hasDate) continue;
-
-            const bTime = (b.time || '').trim();
-            const bTimeMinutes = parseTimeToMinutes(bTime);
-            if (bTimeMinutes === null) continue;
-
-            if (Math.abs(bTimeMinutes - timeMinutes) < 60) {
-                const bLoc = (b.location || '').trim().toLowerCase();
-                const isSameLoc = loc && (bLoc.includes(loc) || loc.includes(bLoc));
-
-                if (loc && !isSameLoc) {
-                    locationConflict = true;
-                    const sugH = Math.floor((bTimeMinutes + 60) / 60);
-                    const sugM = (bTimeMinutes + 60) % 60;
-                    const period = sugH >= 12 ? (sugH >= 24 ? 'AM' : 'PM') : 'AM';
-                    const dispH = sugH % 12 === 0 ? 12 : (sugH % 12);
-                    suggestedTime = `${String(dispH).padStart(2, '0')}:${String(sugM).padStart(2, '0')} ${period}`;
-                    break;
-                } else if (isSameLoc || !loc) {
-                    if (b.student && b.student.toLowerCase() !== currentStudent) {
-                        groupSwimmers.add(b.student);
-                    }
-                }
+        const reqId = ++_qbConflictReqId;
+        window.SwimUI.checkSlotConflict({
+            trainer_username: coach,
+            start_date: date,
+            end_date: endDate,
+            selected_days: selectedDays,
+            time: time,
+            location: loc,
+            student: currentStudent,
+        }).then((res) => {
+            if (reqId !== _qbConflictReqId) return;
+            if (res && (res.location_conflict || res.duplicate_error)) {
+                warnMsg.innerText = res.location_conflict || res.duplicate_error;
+                warnEl.classList.remove('d-none');
+                if (submitBtn) submitBtn.disabled = true;
+            } else if (res && Array.isArray(res.group_swimmers) && res.group_swimmers.length > 0) {
+                const names = res.group_swimmers;
+                groupMsg.innerText = names.length === 1
+                    ? `You will swim along with ${names[0]} at this slot.`
+                    : `You will swim along with ${names.join(', ')} at this slot.`;
+                groupEl.classList.remove('d-none');
             }
-        }
-
-        if (locationConflict) {
-            warnMsg.innerText = `Coach is already booked at another location at this time. Suggested slot for this coach: ${suggestedTime}`;
-            warnEl.classList.remove('d-none');
-            if (submitBtn) submitBtn.disabled = true;
-        } else if (groupSwimmers.size > 0) {
-            const names = Array.from(groupSwimmers);
-            if (names.length === 1) {
-                groupMsg.innerText = `🏊 You will swim along with ${names[0]} at this slot.`;
-            } else {
-                groupMsg.innerText = `🏊 You will swim along with ${names.join(', ')} at this slot.`;
-            }
-            groupEl.classList.remove('d-none');
-        }
+        }).catch(() => {});
     }
 
     const qbCoach = document.getElementById('qbCoach');

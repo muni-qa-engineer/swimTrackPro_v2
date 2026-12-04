@@ -144,8 +144,9 @@
                                 <label class="form-label text-muted small">Custom QR Code (Optional)</label>
                                 <input type="file" class="form-control" name="qr_code" accept="image/*">
                                 {% if trainer_payment_settings and trainer_payment_settings.qr_code %}
+                                    {% set qr_src = trainer_payment_settings.qr_code if trainer_payment_settings.qr_code.startswith('http') else url_for('static', filename='uploads/qr_codes/' ~ trainer_payment_settings.qr_code) %}
                                     <div class="mt-2 small text-success"><i class="fa-solid fa-check"></i> Custom QR currently uploaded</div>
-                                    <img src="{{ url_for('static', filename='uploads/qr_codes/' ~ trainer_payment_settings.qr_code) }}" alt="QR" style="width: 100px; margin-top: 10px; border-radius: var(--radius-sm);">
+                                    <img src="{{ qr_src }}" alt="QR" style="width: 100px; margin-top: 10px; border-radius: var(--radius-sm);">
                                 {% endif %}
                             </div>
                             <button type="submit" class="btn btn-primary w-100">Save Payment Details</button>
@@ -179,8 +180,9 @@
                             <h4 class="font-display mb-3" style="font-size: 1rem;">Scan to Pay</h4>
                             
                             {% if trainer_payment_settings and trainer_payment_settings.qr_code %}
-                                <a id="upiPaymentLink" href="{{ url_for('static', filename='uploads/qr_codes/' ~ trainer_payment_settings.qr_code) }}" target="_blank">
-                                    <img src="{{ url_for('static', filename='uploads/qr_codes/' ~ trainer_payment_settings.qr_code) }}" alt="UPI QR Code" style="border-radius: var(--radius-sm); margin-bottom: 1rem; width: 100%; max-width: 180px;">
+                                {% set qr_src = trainer_payment_settings.qr_code if trainer_payment_settings.qr_code.startswith('http') else url_for('static', filename='uploads/qr_codes/' ~ trainer_payment_settings.qr_code) %}
+                                <a id="upiPaymentLink" href="{{ qr_src }}" target="_blank">
+                                    <img src="{{ qr_src }}" alt="UPI QR Code" style="border-radius: var(--radius-sm); margin-bottom: 1rem; width: 100%; max-width: 180px;">
                                 </a>
                             {% else %}
                                 <a id="upiPaymentLink" href="upi://pay?pa={{ display_upi }}&pn={{ display_acc_name|urlencode }}&cu=INR&tn=SwimTrackPro%20Payment">

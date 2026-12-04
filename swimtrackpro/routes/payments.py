@@ -1,190 +1,138 @@
-"""Payment mutation routes."""
+"""Payment verification and trainer payout settings routes."""
 
+import os
 from flask import flash, redirect, request, session, url_for
+from werkzeug.utils import secure_filename
 
-from swimtrackpro.runtime import get_pg_connection
+from core.auth import login_required, trainer_required
+from core.cache import invalidate_cache
+from core.db import db_cursor
+from core.security import clean_phone
+from repositories import account_repo
+from services.cloudinary_service import upload_image
+
+_STATUS_LABEL_TO_CANONICAL = {
+    "not paid": "not_paid",
+    "pending verification": "pending_verification",
+    "paid": "paid",
+}
 
 
+@login_required
 def update_payment_status(booking_id):
-    if 'user_name' not in session:
-        return redirect(url_for('index'))
+    new_status = (request.form.get("status") or "").strip()
+    canonical = _STATUS_LABEL_TO_CANONICAL.get(new_status.lower())
+    if not canonical:
+        flash("Invalid payment status selected")
+        return redirect(url_for("index"))
 
-    new_status = (request.form.get('status') or '').strip()
-    print('=' * 60)
-    print('PAYMENT UPDATE REQUEST')
-    print('Booking ID:', booking_id)
-    print('Role:', session.get('role'))
-    print('Requested Status:', new_status)
-    print('=' * 60)
+    role = session.get("role", "guest")
 
-    allowed_statuses = [
-        'Not Paid',
-        'Pending Verification',
-        'Paid'
-    ]
-
-    if new_status not in allowed_statuses:
-        flash('Invalid payment status selected')
-        return redirect(url_for('index'))
-
-    conn = get_pg_connection()
-    cursor = conn.cursor()
-
-    role = session.get('role')
-
-    # -------------------------
-    # TRAINER VERIFICATION FLOW
-    # -------------------------
-    if role == 'trainer':
-
-        print('TRAINER FLOW')
-        print('Saving status:', new_status)
-        cursor.execute('''
-        UPDATE bookings
-        SET
-            status = %s,
-            payment_request = %s
-        WHERE id = %s
-        ''', (
-            new_status,
-            'Paid' if new_status == 'Paid' else 'Not Paid',
-            booking_id
-        ))
-
-    # -------------------------
-    # GUEST PAYMENT REQUEST FLOW
-    # -------------------------
-    else:
-
-        # Guest selecting Paid means:
-        # Request trainer verification.
-        if new_status == 'Paid':
-            actual_status = 'Pending Verification'
-            actual_request = 'Paid'
+    with db_cursor(commit=True) as cur:
+        if role in ("trainer", "admin"):
+            cur.execute(
+                """
+                UPDATE bookings
+                SET payment_status = %s,
+                    last_status_change = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (canonical, booking_id),
+            )
         else:
-            actual_status = 'Not Paid'
-            actual_request = 'Not Paid'
+            # Guests requesting "Paid" always move to pending_verification until coach/admin verifies
+            guest_target = "pending_verification" if canonical == "paid" else "not_paid"
+            phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
+            acc = account_repo.find_account_by_phone(phone) if phone else None
+            if not acc:
+                flash("Account not found.", "danger")
+                return redirect(url_for("index"))
+            cur.execute(
+                """
+                UPDATE bookings
+                SET payment_status = %s,
+                    last_status_change = CURRENT_TIMESTAMP
+                WHERE id = %s AND account_id = %s
+                """,
+                (guest_target, booking_id, acc["id"]),
+            )
 
-        print('GUEST FLOW')
-        print('Actual Status:', actual_status)
-        print('Actual Request:', actual_request)
-        print('Owner Name:', session.get('user_name'))
-        print('Owner Phone:', session.get('phone'))
-        print('SESSION USER:', repr(session.get('user_name')))
-        print('SESSION PHONE:', repr(session.get('phone')))
-        cursor.execute(
-            '''
-            SELECT owner_name, owner_phone, status, payment_request
-            FROM bookings
-            WHERE id = %s
-            ''',
-            (booking_id,)
-        )
+    flash("Payment status updated successfully")
+    return redirect(request.referrer or url_for("payments_page"))
 
-        booking_row = cursor.fetchone()
 
-        print('DB Booking Row:', booking_row)
-        if booking_row:
-            print('DB OWNER NAME:', repr(booking_row[0]))
-            print('DB OWNER PHONE:', repr(booking_row[1]))
-        cursor.execute('''
-        UPDATE bookings
-        SET
-            status = %s,
-            payment_request = %s
-        WHERE id = %s
-        ''', (
-            actual_status,
-            actual_request,
-            booking_id
-        ))
-        print('ROWS UPDATED:', cursor.rowcount)
-
-    conn.commit()
-    cursor.execute(
-        '''
-        SELECT status, payment_request
-        FROM bookings
-        WHERE id = %s
-        ''',
-        (booking_id,)
-    )
-
-    saved_row = cursor.fetchone()
-
-    print('DB Saved Values:', saved_row)
-    conn.close()
-
-    flash('Payment status updated successfully')
-    return redirect(url_for('index'))
-
+@trainer_required("Unauthorized access.")
 def update_trainer_payment_details():
-    import os
-    if session.get('role') != 'trainer':
-        flash('Unauthorized access.')
-        return redirect(url_for('index'))
-        
-    username = session.get('user_name')
-    if not username:
-        return redirect(url_for('index'))
-        
-    upi_id = request.form.get('upi_id', '').strip()
-    account_holder_name = request.form.get('account_holder_name', '').strip()
-    
-    qr_file = request.files.get('qr_code')
-    qr_code_filename = None
-    
-    conn = get_pg_connection()
-    cursor = conn.cursor()
-    
-    if qr_file and qr_file.filename:
-        from werkzeug.utils import secure_filename
-        filename = secure_filename(f"qr_{username}_{qr_file.filename}")
-        upload_dir = os.path.join("static", "uploads", "qr_codes")
-        os.makedirs(upload_dir, exist_ok=True)
-        filepath = os.path.join(upload_dir, filename)
-        qr_file.save(filepath)
-        qr_code_filename = filename
-        
-    if qr_code_filename:
-        cursor.execute('''
-            UPDATE trainers 
-            SET upi_id = %s, account_holder_name = %s, qr_code = %s 
-            WHERE LOWER(username) = LOWER(%s)
-        ''', (upi_id, account_holder_name, qr_code_filename, username))
-    else:
-        cursor.execute('''
-            UPDATE trainers 
-            SET upi_id = %s, account_holder_name = %s 
-            WHERE LOWER(username) = LOWER(%s)
-        ''', (upi_id, account_holder_name, username))
-        
-    conn.commit()
-    conn.close()
-    
-    flash('Payment details updated successfully.')
-    return redirect('/payments')
+    trainer_username = (session.get("trainer_username") or session.get("user_name") or "").strip().lower()
+    if not trainer_username:
+        return redirect(url_for("index"))
 
+    upi_id = (request.form.get("upi_id") or "").strip()
+    account_holder_name = (request.form.get("account_holder_name") or "").strip()
+    qr_file = request.files.get("qr_code")
+    qr_value = None
+
+    if qr_file and qr_file.filename:
+        cloud_url = upload_image(qr_file, folder="swimtrackpro/qr_codes")
+        if cloud_url:
+            qr_value = cloud_url
+        else:
+            qr_file.seek(0)
+            filename = secure_filename(f"qr_{trainer_username}_{qr_file.filename}")
+            upload_dir = os.path.join("static", "uploads", "qr_codes")
+            os.makedirs(upload_dir, exist_ok=True)
+            qr_file.save(os.path.join(upload_dir, filename))
+            qr_value = filename
+
+    with db_cursor(commit=True) as cur:
+        if qr_value:
+            cur.execute(
+                """
+                UPDATE trainers
+                SET upi_id = %s, account_holder_name = %s, qr_code = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE LOWER(username) = LOWER(%s)
+                """,
+                (upi_id, account_holder_name, qr_value, trainer_username),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE trainers
+                SET upi_id = %s, account_holder_name = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE LOWER(username) = LOWER(%s)
+                """,
+                (upi_id, account_holder_name, trainer_username),
+            )
+
+    invalidate_cache("coaches:")
+    flash("Payment details updated successfully.")
+    return redirect(url_for("payments_page"))
+
+
+@login_required
 def verify_admin_payment(booking_id):
     """Admin/Trainer verification endpoint for pending booking payments."""
-    if session.get('role') not in ('admin', 'trainer'):
+    if session.get("role") not in ("admin", "trainer"):
         flash("Unauthorized action", "danger")
-        return redirect(url_for('index'))
+        return redirect(url_for("index"))
 
-    conn = get_pg_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
-        UPDATE bookings
-        SET status = 'Paid', payment_request = 'Paid'
-        WHERE id = %s
-    """, (booking_id,))
-    conn.commit()
-    conn.close()
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            UPDATE bookings
+            SET payment_status = 'paid',
+                last_status_change = CURRENT_TIMESTAMP
+            WHERE id = %s
+            """,
+            (booking_id,),
+        )
 
     flash("Payment marked as verified and paid.", "success")
-    return redirect(request.referrer or url_for('admin_dashboard'))
+    return redirect(request.referrer or url_for("index"))
+
 
 def register_payments_routes(app):
-    app.add_url_rule('/update_payment_status/<booking_id>', endpoint='update_payment_status', view_func=update_payment_status, methods=['POST'])
-    app.add_url_rule('/admin/verify_payment/<booking_id>', endpoint='verify_admin_payment', view_func=verify_admin_payment, methods=['POST'])
-    app.add_url_rule('/update_trainer_payment_details', endpoint='update_trainer_payment_details', view_func=update_trainer_payment_details, methods=['POST'])
+    """Register payment verification and UPI configuration routes."""
+    app.add_url_rule("/update_payment_status/<booking_id>", endpoint="update_payment_status", view_func=update_payment_status, methods=["POST"])
+    app.add_url_rule("/admin/verify_payment/<booking_id>", endpoint="verify_admin_payment", view_func=verify_admin_payment, methods=["POST"])
+    app.add_url_rule("/update_trainer_payment_details", endpoint="update_trainer_payment_details", view_func=update_trainer_payment_details, methods=["POST"])

@@ -1,1041 +1,573 @@
-"""Authentication routes with legacy URL and endpoint compatibility."""
+"""Authentication, coach registration, OTP reset, and guest credential recovery routes."""
 
-import re
-import secrets
-from datetime import datetime, timedelta
-from flask import flash, jsonify, redirect, request, render_template, session, url_for
+import base64
+from datetime import datetime, timedelta, timezone
+import random
+from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
-
-def _clean_digits(val):
-    return "".join(c for c in str(val or "") if c.isdigit())
+from core.cache import invalidate_cache
+from core.config import Config
+from core.db import db_cursor
+from core.responses import get_payload
+from core.security import check_rate_limit, clean_phone, hash_password, verify_password
+from repositories import account_repo
+from services.cloudinary_service import upload_image
+from services.email_service import (
+    send_coach_registration_admin_alert,
+    send_coach_registration_email,
+    send_email,
+    send_email_sync,
+)
+from services.validation_service import validate_contact_number
 
 
 def _mask_email(email):
     email = (email or "").strip()
     if "@" not in email:
-        return ""
+        return "***"
     local, domain = email.split("@", 1)
     if len(local) <= 2:
-        masked_local = local[0] + "***" if local else "***"
+        masked_local = local[0] + "*" * max(1, len(local) - 1) if local else "*"
     else:
-        masked_local = local[:2] + ("*" * min(4, len(local) - 3)) + local[-1]
+        masked_local = local[:2] + "*" * min(5, len(local) - 2)
     return f"{masked_local}@{domain}"
 
 
-def _lookup_guest_account_by_phone(cursor, raw_phone):
-    """Look up a guest account across bookings, students, swimmer_profiles, and user_activity."""
-    clean_10 = _clean_digits(raw_phone)[-10:]
-    like_pat = f"%{clean_10}"
+def _encode_or_upload_image(file_storage, folder="swimtrackpro/coaches"):
+    """Try Cloudinary upload first; fall back to compact base64 data URI."""
+    url = upload_image(file_storage, folder=folder)
+    if url:
+        return url
+    file_storage.seek(0)
+    raw = file_storage.read()
+    mime = getattr(file_storage, "mimetype", None) or "image/jpeg"
+    b64 = base64.b64encode(raw).decode("utf-8")
+    return f"data:{mime};base64,{b64}"
 
-    def _matches_phone(p_val):
-        s = str(p_val or "")
-        if s.upper().startswith("ARCHIVED"):
-            return False
-        d = _clean_digits(s)
-        return len(d) >= 10 and d[-10:] == clean_10
 
-    is_blocked = False
-    found = False
-    primary_username = ""
-    fallback_username = ""
-    stored_email = ""
-    id_number = ""
-    swimmers = []
-    seen_swimmers = set()
-
-    # 1. Check students (owner_name & blocked status)
-    cursor.execute(
-        """
-        SELECT owner_name, student_name, owner_phone, COALESCE(is_blocked, FALSE)
-        FROM students
-        WHERE (owner_phone = %s OR owner_phone LIKE %s)
-          AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
-        """,
-        (clean_10, like_pat),
-    )
-    for row in cursor.fetchall():
-        if not _matches_phone(row[2]):
-            continue
-        found = True
-        if row[3]:
-            is_blocked = True
-        o_name = (row[0] or "").strip()
-        s_name = (row[1] or "").strip()
-        if o_name and not primary_username:
-            primary_username = o_name
-        if s_name and s_name.lower() not in seen_swimmers:
-            seen_swimmers.add(s_name.lower())
-            swimmers.append(s_name)
-
-    # 2. Check bookings (owner_name, student_name, email) - ignore abandoned unconfirmed drafts
-    cursor.execute(
-        """
-        SELECT owner_name, student_name, email, owner_phone
-        FROM bookings
-        WHERE (owner_phone = %s OR owner_phone LIKE %s)
-          AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
-          AND NOT (COALESCE(status, '') = 'unconfirmed' AND COALESCE(payment_request, '') = 'unconfirmed')
-        ORDER BY id DESC
-        """,
-        (clean_10, like_pat),
-    )
-    for row in cursor.fetchall():
-        if not _matches_phone(row[3]):
-            continue
-        found = True
-        o_name = (row[0] or "").strip()
-        s_name = (row[1] or "").strip()
-        b_email = (row[2] or "").strip()
-        if o_name and not primary_username:
-            primary_username = o_name
-        if s_name and s_name.lower() not in seen_swimmers:
-            seen_swimmers.add(s_name.lower())
-            swimmers.append(s_name)
-        if b_email and "@" in b_email and not stored_email:
-            stored_email = b_email
-
-    # 3. Check swimmer_profiles (authoritative profile email if present)
+def _log_login_audit(role, identifier, account_id=None):
     try:
-        cursor.execute(
-            """
-            SELECT name, email, phone
-            FROM swimmer_profiles
-            WHERE phone = %s OR phone LIKE %s
-            """,
-            (clean_10, like_pat),
-        )
-        for row in cursor.fetchall():
-            if not _matches_phone(row[2]):
-                continue
-            found = True
-            p_name = (row[0] or "").strip()
-            p_email = (row[1] or "").strip()
-            if p_name and not fallback_username:
-                fallback_username = p_name
-            if p_email and "@" in p_email:
-                stored_email = p_email
-                break
-    except Exception:
-        pass
-
-    # 4. Check user_activity (id_number & fallback guest username)
-    cursor.execute(
-        """
-        SELECT user_name, id_number, phone
-        FROM user_activity
-        WHERE LOWER(role) = 'guest'
-          AND (phone = %s OR phone LIKE %s)
-        ORDER BY current_login DESC
-        """,
-        (clean_10, like_pat),
-    )
-    for row in cursor.fetchall():
-        if not _matches_phone(row[2]):
-            continue
-        found = True
-        u_name = (row[0] or "").strip()
-        u_id = (row[1] or "").strip()
-        if u_name and not fallback_username:
-            fallback_username = u_name
-        if u_id and not id_number:
-            id_number = u_id
-
-    username = primary_username or fallback_username
-    if username:
-        username = " ".join(w.capitalize() for w in username.split())
-
-    return {
-        "found": found,
-        "is_blocked": is_blocked,
-        "phone": clean_10,
-        "username": username,
-        "id_number": id_number,
-        "swimmers": swimmers,
-        "stored_email": stored_email,
-    }
+        with db_cursor(commit=True) as cur:
+            cur.execute(
+                "INSERT INTO login_audit (role, identifier, account_id) VALUES (%s, %s, %s)",
+                (role, identifier, account_id),
+            )
+    except Exception as exc:
+        print(f"Login audit warning ({role}):", exc)
 
 
-def register_authentication_routes(
-    app,
-    *,
-    get_pg_connection,
-    admin_username,
-    admin_password,
-):
-    def login():
-        # Handle browser navigating to /login directly — redirect to home
-        if request.method == 'GET':
-            return redirect(url_for('index'))
+def login():
+    """Handle trainer, admin, and guest sign-in."""
+    if request.method == "GET":
+        if "user_name" in session:
+            return redirect(url_for("index"))
+        return redirect(url_for("index", login="true"))
 
-        role = (request.form.get("role") or "").lower()
-        name = (request.form.get("name") or "").strip()
-        password = (request.form.get("password") or "").strip()
-        phone = (request.form.get("phone") or "").strip()
-        remember_me = request.form.get("remember_me") in ("on", "true", "1")
+    role = (request.form.get("role") or "guest").strip().lower()
+    remember_me = request.form.get("remember_me") == "on"
 
-        if role == "trainer":
-            try:
-                conn = get_pg_connection()
-                cursor = conn.cursor()
-                cursor.execute(
-                    "SELECT username, password, name, is_approved, is_blocked FROM trainers WHERE LOWER(username) = LOWER(%s)",
-                    (name.lower(),)
-                )
-                trainer_row = cursor.fetchone()
-                conn.close()
-            except Exception as db_err:
-                print("LOGIN DB ERROR (trainer):", db_err)
-                flash("Unable to connect to the database. Please try again in a moment.", "danger")
-                return redirect(url_for("index"))
-
-            if trainer_row and trainer_row[1] == password:
-                if trainer_row[4]:
-                    flash("Your account has been suspended by the administrator.", "danger")
-                    return redirect(url_for("index"))
-
-                if not trainer_row[3]:
-                    flash("Your trainer registration is pending admin approval.", "warning")
-                    return redirect(url_for("index"))
-
-                session["remember_me"] = remember_me
-                session.permanent = remember_me
-                session["user_name"] = trainer_row[2]
-                session["role"] = "trainer"
-                session["trainer_username"] = trainer_row[0]
-
-                try:
-                    conn = get_pg_connection()
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT id_number FROM trainers WHERE username = %s", (trainer_row[0],))
-                    id_row = cursor.fetchone()
-                    if id_row and id_row[0]:
-                        session["id_number"] = id_row[0]
-                    else:
-                        session["id_number"] = "STPC0000"
-                    conn.close()
-                except Exception as e:
-                    pass
-
-                try:
-                    conn = get_pg_connection()
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        """SELECT id, current_login, 
-                                  COALESCE(login_count, 0), 
-                                  COALESCE(tour_completed, FALSE),
-                                  previous_login 
-                           FROM user_activity 
-                           WHERE LOWER(user_name) = LOWER(%s) AND role = %s 
-                           ORDER BY current_login DESC""",
-                        (trainer_row[2], "trainer")
-                    )
-                    rows = cursor.fetchall()
-                    if rows:
-                        act_row = rows[0]
-                        prev_count = act_row[2] or 0
-                        is_tour_done = bool(act_row[3])
-                        has_prev_login = act_row[4] is not None
-                        is_first = (prev_count == 0 and not is_tour_done) or (not has_prev_login and not is_tour_done)
-                        session["is_first_login"] = is_first
-                        cursor.execute(
-                            """UPDATE user_activity 
-                               SET previous_login = COALESCE(previous_login, current_login), 
-                                   current_login = CURRENT_TIMESTAMP, 
-                                   phone = %s,
-                                   login_count = COALESCE(login_count, 0) + 1 
-                               WHERE id = %s""",
-                            ("", act_row[0])
-                        )
-                        if len(rows) > 1:
-                            duplicate_ids = tuple([r[0] for r in rows[1:]])
-                            cursor.execute("DELETE FROM user_activity WHERE id IN %s", (duplicate_ids,))
-                    else:
-                        session["is_first_login"] = True
-                        cursor.execute(
-                            """INSERT INTO user_activity 
-                               (user_name, phone, role, current_login, previous_login, login_count, tour_completed) 
-                               VALUES (%s, %s, %s, CURRENT_TIMESTAMP, NULL, 1, FALSE)""",
-                            (trainer_row[2], "", "trainer")
-                        )
-                    conn.commit()
-                    conn.close()
-                except Exception as db_err:
-                    print("LOGIN DB ERROR (trainer activity):", db_err)
-                    # Activity log failure should not block trainer login
-                return redirect(url_for("index"))
-
-            flash("Invalid trainer credentials")
+    if role == "trainer":
+        username = (request.form.get("name") or "").strip()
+        password = request.form.get("password") or ""
+        allowed, retry_after = check_rate_limit("login_trainer", username.lower(), max_requests=15, window_seconds=60)
+        if not allowed:
+            flash(f"Too many login attempts. Please wait {retry_after}s and try again.", "danger")
             return redirect(url_for("index", role="trainer"))
 
-        if role == "admin":
-            if name == admin_username and password == admin_password:
-                session["remember_me"] = remember_me
-                session.permanent = remember_me
-                session["user_name"] = "Super Admin"
-                session["role"] = "admin"
-                session["admin_username"] = "admin"
+        try:
+            with db_cursor(commit=True) as cur:
+                cur.execute(
+                    """
+                    SELECT username, password_hash, name, is_approved, is_blocked, COALESCE(id_number, '')
+                    FROM trainers
+                    WHERE LOWER(username) = LOWER(%s)
+                    """,
+                    (username,),
+                )
+                row = cur.fetchone()
+                if row:
+                    t_user, stored_hash, t_name, is_approved, is_blocked, id_number = row
+                    matched, needs_upgrade = verify_password(stored_hash, password)
+                    if matched:
+                        if is_blocked:
+                            flash("Your account has been suspended by the administrator.", "danger")
+                            return redirect(url_for("index", role="trainer"))
+                        if not is_approved:
+                            flash("Your trainer registration is pending admin approval.", "warning")
+                            return redirect(url_for("index", role="trainer"))
+                        if needs_upgrade:
+                            cur.execute(
+                                "UPDATE trainers SET password_hash = %s, updated_at = CURRENT_TIMESTAMP WHERE username = %s",
+                                (hash_password(password), t_user),
+                            )
+                        session.clear()
+                        session.permanent = remember_me
+                        session["user_name"] = t_name
+                        session["role"] = "trainer"
+                        session["trainer_username"] = t_user
+                        session["id_number"] = id_number or ""
+                        _log_login_audit("trainer", t_user)
+                        return redirect(url_for("index"))
+        except Exception as db_err:
+            print("LOGIN DB ERROR (trainer):", db_err)
+            flash("Unable to connect to the database. Please try again in a moment.", "danger")
+            return redirect(url_for("index", role="trainer"))
 
-                try:
-                    conn = get_pg_connection()
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT id_number FROM trainers WHERE LOWER(username) = LOWER(%s)", (admin_username,))
-                    id_row = cursor.fetchone()
-                    if id_row and id_row[0]:
-                        session["id_number"] = id_row[0]
-                    else:
-                        session["id_number"] = "STPA0001"
-                except Exception as e:
-                    pass
+        flash("Invalid trainer credentials")
+        return redirect(url_for("index", role="trainer"))
 
-                try:
-                    conn = get_pg_connection()
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        "SELECT id, current_login FROM user_activity WHERE LOWER(user_name) = 'super admin' AND role = 'admin' ORDER BY current_login DESC"
-                    )
-                    rows = cursor.fetchall()
-                    if rows:
-                        act_row = rows[0]
-                        cursor.execute(
-                            "UPDATE user_activity SET previous_login = %s, current_login = CURRENT_TIMESTAMP, phone = %s WHERE id = %s",
-                            (act_row[1], "", act_row[0])
-                        )
-                        if len(rows) > 1:
-                            duplicate_ids = tuple([r[0] for r in rows[1:]])
-                            cursor.execute("DELETE FROM user_activity WHERE id IN %s", (duplicate_ids,))
-                    else:
-                        cursor.execute(
-                            "INSERT INTO user_activity (user_name, phone, role, current_login, previous_login) VALUES (%s, %s, %s, CURRENT_TIMESTAMP, NULL)",
-                            ("Super Admin", "", "admin")
-                        )
-                    conn.commit()
-                    conn.close()
-                except Exception as db_err:
-                    print("LOGIN DB ERROR (admin activity):", db_err)
-                # Still allow login even if activity log fails
-                return redirect(url_for("index"))
-
-            flash("Invalid admin credentials")
+    if role == "admin":
+        username = (request.form.get("name") or "").strip()
+        password = request.form.get("password") or ""
+        allowed, retry_after = check_rate_limit("login_admin", username.lower(), max_requests=10, window_seconds=60)
+        if not allowed:
+            flash(f"Too many admin login attempts. Please wait {retry_after}s.", "danger")
             return redirect(url_for("index", role="admin"))
 
-        if role == "guest" and name:
-            normalized_name = name.lower()
-            phone = "".join(character for character in phone if character.isdigit())
-
-            from services.validation_service import validate_contact_number
-            is_valid_phone, phone_err = validate_contact_number(phone)
-            if not is_valid_phone:
-                flash(phone_err, "danger")
-                return redirect(url_for("index"))
-
-            try:
-                conn = get_pg_connection()
-                cursor = conn.cursor()
-                cursor.execute(
-                    """
-                    SELECT owner_name
-                    FROM students
-                    WHERE owner_phone = %s
-
-                    UNION
-
-                    SELECT owner_name
-                    FROM bookings
-                    WHERE owner_phone = %s
-
-                    LIMIT 1
-                    """,
-                    (phone, phone),
-                )
-                existing_row = cursor.fetchone()
-                conn.close()
-            except Exception as db_err:
-                print("LOGIN DB ERROR (guest lookup):", db_err)
-                flash("Unable to connect to the database. Please try again in a moment.", "danger")
-                return redirect(url_for("index"))
-
-            try:
-                conn = get_pg_connection()
-                cursor = conn.cursor()
-                cursor.execute("SELECT is_blocked FROM students WHERE owner_phone = %s LIMIT 1", (phone,))
-                block_row = cursor.fetchone()
-                conn.close()
-                if block_row and block_row[0]:
-                    flash("Your account has been suspended by the administrator.", "danger")
-                    return redirect(url_for("index"))
-            except Exception as e:
-                print("LOGIN DB ERROR (guest block check):", e)
-
-            if existing_row:
-                existing_name = (existing_row[0] or "").strip()
-                if existing_name.lower() != normalized_name:
-                    flash("User already exists with this mobile number.")
-                    return redirect(url_for("index"))
-                display_name = existing_name
-            else:
-                display_name = name
-
-            if display_name:
-                display_name = ' '.join(w.capitalize() for w in str(display_name).strip().split())
-
-            session["remember_me"] = remember_me
+        if username == Config.ADMIN_USERNAME and password == Config.ADMIN_PASSWORD:
+            session.clear()
             session.permanent = remember_me
-            session["role"] = "guest"
-            session["user_name"] = display_name
-            session["phone"] = phone
-
-            try:
-                conn = get_pg_connection()
-                cursor = conn.cursor()
-                cursor.execute(
-                    """SELECT id, current_login, id_number, 
-                              COALESCE(login_count, 0), 
-                              COALESCE(tour_completed, FALSE),
-                              previous_login 
-                       FROM user_activity 
-                       WHERE LOWER(user_name) = LOWER(%s) AND role = %s 
-                       ORDER BY current_login DESC""",
-                    (normalized_name, "guest")
-                )
-                rows = cursor.fetchall()
-                if rows:
-                    act_row = rows[0]
-                    session["id_number"] = act_row[2] or "STPS0000"
-                    prev_count = act_row[3] or 0
-                    is_tour_done = bool(act_row[4])
-                    has_prev_login = act_row[5] is not None
-                    is_first = (prev_count == 0 and not is_tour_done) or (not has_prev_login and not is_tour_done)
-                    session["is_first_login"] = is_first
-                    cursor.execute(
-                        """UPDATE user_activity 
-                           SET previous_login = COALESCE(previous_login, current_login), 
-                               current_login = CURRENT_TIMESTAMP, 
-                               phone = %s,
-                               login_count = COALESCE(login_count, 0) + 1 
-                           WHERE id = %s""",
-                        (phone, act_row[0])
-                    )
-                    if len(rows) > 1:
-                        duplicate_ids = tuple([r[0] for r in rows[1:]])
-                        cursor.execute("DELETE FROM user_activity WHERE id IN %s", (duplicate_ids,))
-                else:
-                    cursor.execute("SELECT MAX(CAST(SUBSTRING(id_number FROM 5) AS INTEGER)) FROM user_activity WHERE id_number LIKE 'STPS%'")
-                    max_guest_val = cursor.fetchone()[0] or 0
-                    new_id_number = f"STPS{max_guest_val + 1:04d}"
-                    session["id_number"] = new_id_number
-                    session["is_first_login"] = True
-
-                    cursor.execute(
-                        """INSERT INTO user_activity 
-                           (user_name, phone, role, current_login, previous_login, id_number, login_count, tour_completed) 
-                           VALUES (%s, %s, %s, CURRENT_TIMESTAMP, NULL, %s, 1, FALSE)""",
-                        (display_name, phone, "guest", new_id_number)
-                    )
-                conn.commit()
-                conn.close()
-            except Exception as db_err:
-                print("LOGIN DB ERROR (guest activity):", db_err)
-                # Activity log failure should not block login
-
-            booking_id = (request.form.get("booking_id") or "").strip()
-            if booking_id:
-                try:
-                    conn = get_pg_connection()
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        "UPDATE bookings SET owner_phone = %s, owner_name = %s, created_by = %s WHERE id = %s",
-                        (phone, display_name, display_name, booking_id)
-                    )
-                    cursor.execute(
-                        "UPDATE students SET owner_phone = %s WHERE LOWER(owner_name) = LOWER(%s) AND owner_phone = 'unconfirmed'",
-                        (phone, normalized_name)
-                    )
-                    conn.commit()
-                    conn.close()
-                    return redirect(f"/payment_options/{booking_id}")
-                except Exception as e:
-                    print("Error updating booking/student owner after guest login:", e)
-
+            session["user_name"] = "Admin"
+            session["role"] = "admin"
+            session["id_number"] = "STPA0001"
+            _log_login_audit("admin", username)
             return redirect(url_for("index"))
 
+        flash("Invalid admin credentials")
+        return redirect(url_for("index", role="admin"))
+
+    # Guest / Swimmer login (Name + 10-digit Mobile)
+    name = (request.form.get("name") or "").strip()
+    raw_phone = (request.form.get("phone") or "").strip()
+    booking_id = (request.form.get("booking_id") or "").strip()
+
+    if not name or not raw_phone:
         flash("Please enter all required fields.")
-        return redirect(url_for("index", role=role))
+        return redirect(url_for("index", role="guest"))
 
-    def register_page():
-        return render_template("registration.html")
+    phone_clean = clean_phone(raw_phone)
+    is_valid, phone_err = validate_contact_number(phone_clean)
+    if not is_valid:
+        flash(phone_err or "Invalid mobile number.", "danger")
+        return redirect(url_for("index", role="guest"))
 
-    def register_trainer():
-        username = (request.form.get("username") or "").strip()
-        password = (request.form.get("password") or "").strip()
-        name = (request.form.get("name") or "").strip()
-        phone = (request.form.get("phone") or "").strip()
-        email = (request.form.get("email") or "").strip()
-        experience = (request.form.get("experience") or "").strip()
-        qualification = (request.form.get("qualification") or "").strip()
-        currently_working = (request.form.get("currently_working") or "").strip()
-        residence_location = (request.form.get("residence_location") or "").strip()
-        id_proof = (request.form.get("id_proof") or "").strip()
-        whatsapp = (request.form.get("whatsapp") or "").strip()
-        consent_accepted = request.form.get("consent_accepted") == "on"
+    allowed, retry_after = check_rate_limit("login_guest", phone_clean, max_requests=15, window_seconds=60)
+    if not allowed:
+        flash(f"Too many attempts. Please wait {retry_after}s and try again.", "danger")
+        return redirect(url_for("index", role="guest"))
 
-        id_proof_file = request.files.get("id_proof_file")
-        if not id_proof_file or id_proof_file.filename == "":
-            flash("Please upload an ID proof image.")
-            return redirect(url_for("register_page"))
+    try:
+        existing = account_repo.get_guest_recovery_info(phone_clean)
+        if existing["found"]:
+            if existing["is_blocked"]:
+                flash("Your account has been suspended by the administrator.", "danger")
+                return redirect(url_for("index", role="guest"))
+            if existing["username"].strip().lower() != name.strip().lower():
+                flash("User already exists with this mobile number.")
+                return redirect(url_for("index", role="guest"))
 
-        qualification_file = request.files.get("qualification_file")
-        if not qualification_file or qualification_file.filename == "":
-            flash("Please upload a Qualification / Certification document.")
-            return redirect(url_for("register_page"))
+        acc = account_repo.get_or_create_guest_account(phone_clean, name, mark_login=True)
+    except Exception as db_err:
+        print("LOGIN DB ERROR (guest):", db_err)
+        flash("Unable to connect to the database. Please try again in a moment.", "danger")
+        return redirect(url_for("index", role="guest"))
 
-        # Validate file sizes (< 1 MB)
-        import os
-        id_proof_file.seek(0, os.SEEK_END)
-        file_size = id_proof_file.tell()
-        id_proof_file.seek(0)
-        if file_size > 1024 * 1024:
-            flash("ID proof image size must be less than 1 MB.")
-            return redirect(url_for("register_page"))
-
-        qualification_file.seek(0, os.SEEK_END)
-        qual_file_size = qualification_file.tell()
-        qualification_file.seek(0)
-        if qual_file_size > 1024 * 1024:
-            flash("Qualification certificate image size must be less than 1 MB.")
-            return redirect(url_for("register_page"))
-
-        from werkzeug.utils import secure_filename
-        clean_name = secure_filename(name) or "coach"
-        clean_id_proof = secure_filename(id_proof) or "id"
-        orig_filename = secure_filename(id_proof_file.filename) or "image.png"
-        saved_filename = f"{clean_name}_{clean_id_proof}_{orig_filename}"
-
-        upload_dir = os.path.join("static", "uploads", "id_proofs")
-        os.makedirs(upload_dir, exist_ok=True)
-        id_proof_file.save(os.path.join(upload_dir, saved_filename))
-
-        clean_qual = secure_filename(qualification) or "cert"
-        orig_qual_filename = secure_filename(qualification_file.filename) or "certificate.png"
-        saved_qual_filename = f"{clean_name}_{clean_qual}_{orig_qual_filename}"
-
-        qual_upload_dir = os.path.join("static", "uploads", "qualifications")
-        os.makedirs(qual_upload_dir, exist_ok=True)
-        qualification_file.save(os.path.join(qual_upload_dir, saved_qual_filename))
-
-        import random
-        rating = round(random.uniform(4.5, 5.0), 1)
-
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT username FROM trainers WHERE LOWER(username) = LOWER(%s)", (username.lower(),))
-        if cursor.fetchone():
-            conn.close()
-            flash("Trainer username already exists.")
-            return redirect(url_for("register_page"))
-
-        from datetime import datetime
-        consent_version = "v1.0"
-        consent_accepted_at = datetime.now()
-        consent_ip = request.remote_addr or ""
-
-        cursor.execute("SELECT MAX(CAST(SUBSTRING(id_number FROM 5) AS INTEGER)) FROM trainers WHERE id_number LIKE 'STPC%'")
-        max_coach_val = cursor.fetchone()[0] or 0
-        new_id_number = f"STPC{max_coach_val + 1:04d}"
-
-        cursor.execute(
-            """
-            INSERT INTO trainers (username, password, name, phone, email, experience, qualification, currently_working, residence_location, id_proof, consent_accepted, rating, is_approved, whatsapp, consent_version, consent_accepted_at, consent_ip, id_number, id_proof_file, qualification_file)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (username.lower(), password, name, phone, email, experience, qualification, currently_working, residence_location, id_proof, True, rating, False, whatsapp, consent_version, consent_accepted_at, consent_ip, new_id_number, saved_filename, saved_qual_filename)
-        )
-        conn.commit()
-        conn.close()
-
+    if booking_id:
         try:
-            from services.email_service import (
-                send_coach_registration_email,
-                send_coach_registration_admin_alert,
+            with db_cursor(commit=True) as cur:
+                cur.execute(
+                    "UPDATE bookings SET account_id = %s WHERE id = %s AND payment_status = 'unconfirmed'",
+                    (acc["id"], booking_id),
+                )
+        except Exception as exc:
+            print("Claim draft booking warning:", exc)
+
+    session.clear()
+    session.permanent = remember_me
+    session["user_name"] = acc["owner_name"]
+    session["role"] = "guest"
+    session["guest_phone"] = phone_clean
+    session["phone"] = phone_clean
+    session["account_id"] = acc["id"]
+    session["id_number"] = acc.get("id_number") or ""
+    session["email"] = acc.get("email") or ""
+    session["email_verified"] = bool(acc.get("email_verified"))
+    return redirect(url_for("index"))
+
+
+def register_page():
+    return render_template("registration.html")
+
+
+def register_trainer():
+    """Register a new swimming coach (pending admin approval)."""
+    name = (request.form.get("name") or "").strip()
+    username = (request.form.get("username") or "").strip().lower()
+    password = request.form.get("password") or ""
+    email = (request.form.get("email") or "").strip()
+    raw_phone = (request.form.get("phone") or "").strip()
+    raw_whatsapp = (request.form.get("whatsapp") or raw_phone).strip()
+    experience = (request.form.get("experience") or "").strip()
+    qualification = (request.form.get("qualification") or "").strip()
+    is_working = (request.form.get("is_working") or "No").strip()
+    currently_working = (request.form.get("currently_working") or "").strip()
+    if is_working.lower() == "no" or not currently_working:
+        currently_working = "Independent Coach" if is_working.lower() == "no" else currently_working
+    residence_location = (request.form.get("residence_location") or "").strip()
+    id_proof = (request.form.get("id_proof") or "").strip()
+    consent_accepted = bool(request.form.get("consent_accepted"))
+
+    if not all([name, username, password, email, raw_phone, residence_location, id_proof]):
+        flash("Please complete all required coach registration fields.", "danger")
+        return redirect(url_for("register_page"))
+
+    phone = clean_phone(raw_phone)
+    is_valid, phone_err = validate_contact_number(phone)
+    if not is_valid:
+        flash(phone_err or "Invalid mobile number.", "danger")
+        return redirect(url_for("register_page"))
+
+    whatsapp = clean_phone(raw_whatsapp) or phone
+
+    id_proof_file = request.files.get("id_proof_file")
+    qual_file = request.files.get("qualification_file")
+    if not id_proof_file or not id_proof_file.filename:
+        flash("Please upload an ID proof image.", "danger")
+        return redirect(url_for("register_page"))
+    if not qual_file or not qual_file.filename:
+        flash("Please upload a Qualification / Certification document.", "danger")
+        return redirect(url_for("register_page"))
+
+    id_bytes = id_proof_file.read()
+    if len(id_bytes) > 1048576:
+        flash("ID proof image size must be less than 1 MB.", "danger")
+        return redirect(url_for("register_page"))
+    id_proof_file.seek(0)
+
+    qual_bytes = qual_file.read()
+    if len(qual_bytes) > 1048576:
+        flash("Qualification certificate image size must be less than 1 MB.", "danger")
+        return redirect(url_for("register_page"))
+    qual_file.seek(0)
+
+    id_proof_url = _encode_or_upload_image(id_proof_file, folder="swimtrackpro/coaches/id_proofs")
+    qual_url = _encode_or_upload_image(qual_file, folder="swimtrackpro/coaches/qualifications")
+
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT username FROM trainers WHERE LOWER(username) = LOWER(%s)", (username,))
+        if cur.fetchone():
+            flash("Trainer username already exists.", "danger")
+            return redirect(url_for("register_page"))
+
+        cur.execute("SELECT MAX(CAST(SUBSTRING(id_number FROM 5) AS INTEGER)) FROM trainers WHERE id_number LIKE 'STPC%'")
+        max_id = cur.fetchone()[0] or 0
+        id_number = f"STPC{max_id + 1:04d}"
+        consent_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+
+        cur.execute(
+            """
+            INSERT INTO trainers (
+                username, password_hash, name, phone, email, whatsapp,
+                experience, qualification, currently_working, residence_location,
+                id_proof, id_proof_file, qualification_file,
+                consent_accepted, consent_version, consent_accepted_at, consent_ip,
+                rating, is_approved, is_blocked, id_number
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, 'v1.0', CURRENT_TIMESTAMP, %s,
+                5.0, FALSE, FALSE, %s
             )
-            coach_info = {
-                "name": name,
-                "username": username.lower(),
-                "phone": phone,
-                "email": email,
-                "experience": experience,
-                "qualification": qualification,
-                "currently_working": currently_working,
-                "residence_location": residence_location,
-                "id_proof": id_proof,
-                "id_number": new_id_number,
-                "id_proof_file": saved_filename,
-                "qualification_file": saved_qual_filename,
-            }
-            send_coach_registration_email(coach_info)
-            send_coach_registration_admin_alert(coach_info)
-        except Exception as mail_err:
-            print("Coach registration email trigger error:", mail_err)
+            """,
+            (
+                username, hash_password(password), name, phone, email, whatsapp,
+                experience, qualification, currently_working, residence_location,
+                id_proof, id_proof_url, qual_url,
+                consent_accepted, consent_ip, id_number,
+            ),
+        )
 
-        flash("Trainer registered successfully! Your account is pending Super Admin approval before you can log in.")
-        return redirect(url_for("index"))
+    invalidate_cache("coaches:")
+    coach_info = {
+        "name": name,
+        "username": username,
+        "email": email,
+        "phone": phone,
+        "id_number": id_number,
+        "experience": experience,
+        "qualification": qualification,
+        "residence_location": residence_location,
+    }
+    try:
+        send_coach_registration_email(coach_info)
+        send_coach_registration_admin_alert(coach_info)
+    except Exception as exc:
+        print("Coach registration email warning:", exc)
 
-    def terms_agreement_page():
-        return render_template("terms_agreement.html")
+    flash("Trainer registered successfully! Your account is pending Super Admin approval before you can log in.")
+    return redirect(url_for("index"))
 
-    def forgot_password():
-        if request.method == "GET":
-            return render_template("forgot_password.html")
-            
-        email = (request.form.get("email") or "").strip()
-        if not email:
-            flash("Please enter an email address.", "danger")
-            return redirect(url_for("forgot_password"))
-            
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT username, name FROM trainers WHERE email = %s", (email,))
-        trainer = cursor.fetchone()
-        
+
+def terms_agreement_page():
+    return render_template("terms_agreement.html")
+
+
+def forgot_password():
+    """Coach password reset OTP request."""
+    if request.method == "GET":
+        return render_template("forgot_password.html")
+
+    email = (request.form.get("email") or "").strip().lower()
+    if not email:
+        flash("Please enter an email address.", "danger")
+        return redirect(url_for("forgot_password"))
+
+    allowed, retry_after = check_rate_limit("coach_otp", email, max_requests=5, window_seconds=300)
+    if not allowed:
+        flash(f"Too many OTP requests. Please wait {retry_after}s.", "danger")
+        return redirect(url_for("forgot_password"))
+
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT username, name FROM trainers WHERE LOWER(email) = LOWER(%s)", (email,))
+        trainer = cur.fetchone()
         if not trainer:
-            conn.close()
             flash("No trainer found with that email address.", "danger")
             return redirect(url_for("forgot_password"))
-            
-        import random
-        from datetime import datetime, timedelta
-        from services.email_service import send_email
-        
+
         otp = str(random.randint(100000, 999999))
-        expires_at = datetime.now() + timedelta(minutes=10)
-        
-        cursor.execute(
-            "INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (%s, %s, %s)",
-            (email, otp, expires_at)
+        expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10)
+        cur.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s) AND purpose = 'coach_reset'", (email,))
+        cur.execute(
+            "INSERT INTO password_reset_otps (email, otp, purpose, expires_at) VALUES (%s, %s, 'coach_reset', %s)",
+            (email, otp, expires_at),
         )
-        conn.commit()
-        conn.close()
-        
-        html_content = f"""
-        <h2>SwimTrack Password Reset</h2>
-        <p>Hi {trainer[1]},</p>
-        <p>You requested a password reset. Your OTP is: <strong>{otp}</strong></p>
-        <p>This OTP will expire in 10 minutes.</p>
-        <p>If you did not request this, please ignore this email.</p>
-        """
-        
-        send_email(
-            subject="SwimTrack Password Reset OTP",
-            html_content=html_content,
-            to_email=email,
-            to_name=trainer[1]
-        )
-        
-        flash("An OTP has been sent to your email address.", "success")
+
+    html = (
+        f"<p>Hi {trainer[1]},</p>"
+        f"<p>Your SwimTrackPro coach password reset OTP is: <strong>{otp}</strong></p>"
+        f"<p>This OTP is valid for 10 minutes.</p>"
+    )
+    send_email("SwimTrackPro Coach Password Reset OTP", html, to_email=email, to_name=trainer[1])
+    flash("An OTP has been sent to your email address.", "success")
+    return render_template("verify_otp.html", email=email)
+
+
+def verify_otp():
+    """Verify coach password reset OTP and update password hash."""
+    email = (request.form.get("email") or "").strip().lower()
+    otp = (request.form.get("otp") or "").strip()
+    new_password = request.form.get("new_password") or ""
+
+    if not email or not otp or not new_password:
+        flash("Missing required fields.", "danger")
         return render_template("verify_otp.html", email=email)
 
-    def verify_otp():
-        email = (request.form.get("email") or "").strip()
-        otp = (request.form.get("otp") or "").strip()
-        new_password = (request.form.get("new_password") or "").strip()
-        
-        if not email or not otp or not new_password:
-            flash("Missing required fields.", "danger")
-            if email:
-                return render_template("verify_otp.html", email=email)
-            return redirect(url_for("forgot_password"))
-            
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        
-        from datetime import datetime
-        cursor.execute(
-            "SELECT id FROM password_reset_otps WHERE email = %s AND otp = %s AND expires_at > %s ORDER BY created_at DESC LIMIT 1",
-            (email, otp, datetime.now())
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT id FROM password_reset_otps
+            WHERE LOWER(email) = LOWER(%s) AND otp = %s AND purpose = 'coach_reset' AND expires_at > CURRENT_TIMESTAMP
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email, otp),
         )
-        valid_otp = cursor.fetchone()
-        
-        if not valid_otp:
-            conn.close()
+        row = cur.fetchone()
+        if not row:
             flash("Invalid or expired OTP. Please request a new one.", "danger")
             return render_template("verify_otp.html", email=email)
-            
-        cursor.execute("UPDATE trainers SET password = %s WHERE email = %s", (new_password, email))
-        cursor.execute("DELETE FROM password_reset_otps WHERE email = %s", (email,))
-        conn.commit()
-        conn.close()
-        
-        flash("Password reset successfully! You can now login with your new password.", "success")
-        return redirect(url_for("login"))
 
-    def guest_forgot_details():
-        return render_template("guest_forgot_details.html")
+        cur.execute(
+            "UPDATE trainers SET password_hash = %s, updated_at = CURRENT_TIMESTAMP WHERE LOWER(email) = LOWER(%s)",
+            (hash_password(new_password), email),
+        )
+        cur.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s) AND purpose = 'coach_reset'", (email,))
 
-    def _get_json_or_form():
-        return request.get_json(silent=True) or request.form
+    flash("Password reset successfully! You can now login with your new password.", "success")
+    return redirect(url_for("index", role="trainer"))
 
-    def guest_recovery_lookup():
-        payload = _get_json_or_form()
-        raw_phone = (payload.get("phone") or "").strip()
-        clean_phone = _clean_digits(raw_phone)
 
-        from services.validation_service import validate_contact_number
-        is_valid_phone, phone_err = validate_contact_number(clean_phone)
-        if not is_valid_phone:
-            return jsonify({"success": False, "error": phone_err}), 400
+def guest_forgot_details():
+    return render_template("guest_forgot_details.html")
 
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        try:
-            account = _lookup_guest_account_by_phone(cursor, clean_phone)
-        finally:
-            conn.close()
 
-        if account["is_blocked"]:
-            return jsonify({
-                "success": False,
-                "error": "Your account has been suspended by the administrator.",
-            }), 403
+def guest_recovery_lookup():
+    payload = get_payload()
+    phone = clean_phone(payload.get("phone", ""))
+    if len(phone) != 10:
+        return jsonify({"success": False, "error": "Please enter a valid 10-digit mobile number."}), 400
 
-        if not account["found"]:
-            return jsonify({
-                "success": False,
-                "found": False,
-                "error": "No existing account or booking found with this mobile number. You can sign in as a new guest or book a session.",
-            }), 404
+    info = account_repo.get_guest_recovery_info(phone)
+    if not info["found"]:
+        return jsonify({"success": False, "found": False, "error": "No account found with this mobile number."}), 404
+    if info["is_blocked"]:
+        return jsonify({"success": False, "found": True, "is_blocked": True, "error": "This account is blocked. Please contact Support."}), 403
 
-        stored_email = account["stored_email"]
-        return jsonify({
-            "success": True,
-            "found": True,
-            "has_email": bool(stored_email),
-            "masked_email": _mask_email(stored_email) if stored_email else None,
-        })
+    has_email = bool(info["stored_email"] and "@" in info["stored_email"])
+    return jsonify({
+        "success": True,
+        "found": True,
+        "has_email": has_email,
+        "masked_email": _mask_email(info["stored_email"]) if has_email else None,
+    })
 
-    def guest_recovery_send_otp():
-        payload = _get_json_or_form()
-        raw_phone = (payload.get("phone") or "").strip()
-        clean_phone = _clean_digits(raw_phone)
-        email = (payload.get("email") or "").strip()
 
-        from services.validation_service import validate_contact_number
-        is_valid_phone, phone_err = validate_contact_number(clean_phone)
-        if not is_valid_phone:
-            return jsonify({"success": False, "error": phone_err}), 400
+def guest_recovery_send_otp():
+    payload = get_payload()
+    phone = clean_phone(payload.get("phone", ""))
+    submitted_email = (payload.get("email") or "").strip().lower()
 
-        if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-            return jsonify({"success": False, "error": "Please enter a valid email address."}), 400
+    if len(phone) != 10:
+        return jsonify({"success": False, "error": "Invalid 10-digit mobile number."}), 400
 
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        try:
-            account = _lookup_guest_account_by_phone(cursor, clean_phone)
-            if account["is_blocked"]:
-                return jsonify({
-                    "success": False,
-                    "error": "Your account has been suspended by the administrator.",
-                }), 403
+    allowed, retry_after = check_rate_limit("guest_recovery_otp", phone, max_requests=5, window_seconds=300)
+    if not allowed:
+        return jsonify({"success": False, "error": f"Too many OTP attempts. Wait {retry_after}s."}), 429
 
-            if not account["found"]:
-                return jsonify({
-                    "success": False,
-                    "error": "No existing account or booking found with this mobile number.",
-                }), 404
+    info = account_repo.get_guest_recovery_info(phone)
+    if not info["found"]:
+        return jsonify({"success": False, "error": "No account found with this mobile number."}), 404
+    if info["is_blocked"]:
+        return jsonify({"success": False, "error": "This account is blocked. Contact Admin."}), 403
 
-            stored_email = account["stored_email"]
-            if stored_email and email.lower() != stored_email.lower():
-                return jsonify({
-                    "success": False,
-                    "error": f"This phone number is already linked to {_mask_email(stored_email)}. Please enter your registered email address to receive the OTP.",
-                }), 400
+    stored_email = (info["stored_email"] or "").strip().lower()
+    if stored_email and "@" in stored_email:
+        if submitted_email and submitted_email != stored_email:
+            return jsonify({"success": False, "error": "Entered email does not match the registered email for this mobile number."}), 400
+        target_email = stored_email
+        is_new_email = False
+    else:
+        if not submitted_email or "@" not in submitted_email or "." not in submitted_email.split("@")[-1]:
+            return jsonify({"success": False, "error": "Please enter a valid email address to verify your account."}), 400
+        target_email = submitted_email
+        is_new_email = True
 
-            target_email = stored_email or email
-            now_dt = datetime.now()
-            cooldown_cutoff = now_dt + timedelta(minutes=9, seconds=30)
-            cursor.execute(
-                """
-                SELECT id FROM password_reset_otps
-                WHERE LOWER(email) = LOWER(%s) AND expires_at > %s
-                ORDER BY created_at DESC LIMIT 1
-                """,
-                (target_email, cooldown_cutoff),
-            )
-            if cursor.fetchone():
-                return jsonify({
-                    "success": False,
-                    "error": "An OTP was just sent. Please wait 30 seconds before requesting another one.",
-                }), 429
-
-            otp = str(secrets.randbelow(900000) + 100000)
-            expires_at = now_dt + timedelta(minutes=10)
-
-            cursor.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s)", (target_email,))
-            cursor.execute(
-                "INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (%s, %s, %s)",
-                (target_email, otp, expires_at),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        from services.email_service import send_email
-
-        html_content = f"""
-        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;">
-            <h2 style="color: #06b6d4; margin-top: 0;">SwimTrackPro Email Verification</h2>
-            <p>Hi Swimmer,</p>
-            <p>Use the 6-digit OTP below to verify your email and retrieve your Guest Login details:</p>
-            <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; text-align: center; background: #1e293b; color: #38bdf8; padding: 14px; border-radius: 8px; margin: 16px 0;">
-                {otp}
-            </div>
-            <p style="font-size: 13px; color: #94a3b8;">This OTP will expire in 10 minutes. If you did not request this, you can safely ignore this email.</p>
-        </div>
-        """
-
-        send_email(
-            subject="SwimTrackPro Guest Login Verification OTP",
-            html_content=html_content,
-            to_email=target_email,
-            to_name=account["username"] or "Guest Swimmer",
+    otp = str(random.randint(100000, 999999))
+    expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10)
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s) AND purpose = 'guest_recovery'", (target_email,))
+        cur.execute(
+            "INSERT INTO password_reset_otps (email, otp, purpose, expires_at) VALUES (%s, %s, 'guest_recovery', %s)",
+            (target_email, otp, expires_at),
         )
 
-        return jsonify({
-            "success": True,
-            "email_masked": _mask_email(target_email),
-            "email_already_in_db": bool(stored_email),
-            "message": f"A 6-digit verification OTP has been sent to {_mask_email(target_email)}.",
-        })
+    session["guest_recovery_pending"] = {
+        "phone": phone,
+        "email": target_email,
+        "is_new_email": is_new_email,
+    }
 
-    def guest_recovery_verify_otp():
-        payload = _get_json_or_form()
-        raw_phone = (payload.get("phone") or "").strip()
-        clean_phone = _clean_digits(raw_phone)
-        email = (payload.get("email") or "").strip()
-        otp = (payload.get("otp") or "").strip()
+    html = (
+        f"<p>Hi {info['username'] or 'Swimmer'},</p>"
+        f"<p>Your SwimTrackPro account recovery OTP is: <strong>{otp}</strong></p>"
+        f"<p>Valid for 10 minutes.</p>"
+    )
+    ok, _err = send_email_sync("SwimTrackPro Account Recovery OTP", html, to_email=target_email, to_name=info["username"] or "Swimmer")
+    if not ok:
+        return jsonify({"success": False, "error": "Could not deliver OTP email right now. Please try again later."}), 500
 
-        from services.validation_service import validate_contact_number
-        is_valid_phone, phone_err = validate_contact_number(clean_phone)
-        if not is_valid_phone:
-            return jsonify({"success": False, "error": phone_err}), 400
+    return jsonify({"success": True, "email_masked": _mask_email(target_email)})
 
-        if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-            return jsonify({"success": False, "error": "Please enter a valid email address."}), 400
 
-        if not re.match(r"^\d{6}$", otp):
-            return jsonify({"success": False, "error": "Please enter a valid 6-digit OTP."}), 400
+def guest_recovery_verify_otp():
+    payload = get_payload()
+    phone = clean_phone(payload.get("phone", ""))
+    otp = (payload.get("otp") or "").strip()
+    pending = session.get("guest_recovery_pending") or {}
+    target_email = (pending.get("email") or payload.get("email") or "").strip().lower()
+    is_new_email = bool(pending.get("is_new_email"))
 
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        try:
-            account = _lookup_guest_account_by_phone(cursor, clean_phone)
-            if account["is_blocked"]:
-                return jsonify({
-                    "success": False,
-                    "error": "Your account has been suspended by the administrator.",
-                }), 403
+    if len(phone) != 10 or len(otp) != 6 or not target_email:
+        return jsonify({"success": False, "error": "Mobile number, email context, and 6-digit OTP are required."}), 400
 
-            if not account["found"]:
-                return jsonify({
-                    "success": False,
-                    "error": "No existing account or booking found with this mobile number.",
-                }), 404
+    info = account_repo.get_guest_recovery_info(phone)
+    if not info["found"]:
+        return jsonify({"success": False, "error": "Account not found."}), 404
 
-            stored_email = account["stored_email"]
-            if stored_email and email.lower() != stored_email.lower():
-                return jsonify({
-                    "success": False,
-                    "error": f"This phone number is linked to {_mask_email(stored_email)}. Please verify with that email.",
-                }), 400
-
-            target_email = stored_email or email
-            cursor.execute(
-                """
-                SELECT id FROM password_reset_otps
-                WHERE LOWER(email) = LOWER(%s) AND otp = %s AND expires_at > %s
-                ORDER BY created_at DESC LIMIT 1
-                """,
-                (target_email, otp, datetime.now()),
-            )
-            valid_otp = cursor.fetchone()
-            if not valid_otp:
-                return jsonify({
-                    "success": False,
-                    "error": "Invalid or expired OTP. Please check the code or request a new one.",
-                }), 400
-
-            # Consume OTPs for this email
-            cursor.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s)", (target_email,))
-
-            # Save / verify email in swimmer_profiles and backfill missing booking emails
-            clean_10 = account["phone"]
-            like_pat = f"%{clean_10}"
-            cursor.execute(
-                """
-                INSERT INTO swimmer_profiles (phone, name, email, email_verified, phone_verified, updated_at)
-                VALUES (%s, %s, %s, TRUE, TRUE, CURRENT_TIMESTAMP)
-                ON CONFLICT (phone) DO UPDATE SET
-                    email = COALESCE(NULLIF(TRIM(swimmer_profiles.email), ''), EXCLUDED.email),
-                    name = COALESCE(NULLIF(TRIM(swimmer_profiles.name), ''), EXCLUDED.name),
-                    email_verified = TRUE,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                (clean_10, account["username"], target_email),
-            )
-
-            cursor.execute(
-                """
-                UPDATE bookings
-                SET email = %s
-                WHERE (owner_phone = %s OR owner_phone LIKE %s)
-                  AND COALESCE(owner_phone, '') NOT LIKE 'ARCHIVED%%'
-                  AND (email IS NULL OR TRIM(email) = '')
-                """,
-                (target_email, clean_10, like_pat),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        from services.email_service import send_email
-
-        swimmers_str = ", ".join(account["swimmers"]) if account["swimmers"] else "None linked yet"
-        id_row_html = (
-            f"<tr><td style='padding:6px 0; color:#94a3b8;'>Digital ID</td><td style='padding:6px 0; font-weight:bold; color:#38bdf8;'>{account['id_number']}</td></tr>"
-            if account["id_number"]
-            else ""
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT id FROM password_reset_otps
+            WHERE LOWER(email) = LOWER(%s) AND otp = %s AND purpose = 'guest_recovery' AND expires_at > CURRENT_TIMESTAMP
+            ORDER BY id DESC LIMIT 1
+            """,
+            (target_email, otp),
         )
-        details_html = f"""
-        <div style="font-family: Arial, sans-serif; max-width: 540px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;">
-            <h2 style="color: #06b6d4; margin-top: 0;">Your SwimTrackPro Guest Login Details</h2>
-            <p>Hi {account['username'] or 'Swimmer'},</p>
-            <p>Your email has been verified. Use the details below on the Guest Login Gateway:</p>
-            <table style="width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; padding: 14px; margin: 16px 0;">
-                <tr><td style="padding: 8px 12px; color: #94a3b8;">Username</td><td style="padding: 8px 12px; font-weight: bold; color: #ffffff;">{account['username'] or '--'}</td></tr>
-                <tr><td style="padding: 8px 12px; color: #94a3b8;">Mobile Number</td><td style="padding: 8px 12px; font-weight: bold; color: #ffffff;">{account['phone']}</td></tr>
-                {id_row_html}
-                <tr><td style="padding: 8px 12px; color: #94a3b8;">Swimmer(s)</td><td style="padding: 8px 12px; color: #e2e8f0;">{swimmers_str}</td></tr>
-            </table>
-            <p style="font-size: 13px; color: #94a3b8;">Please enter your <strong>Username</strong> and <strong>Mobile Number</strong> exactly as shown above when logging in as Guest.</p>
-        </div>
-        """
+        if not cur.fetchone():
+            return jsonify({"success": False, "error": "Invalid or expired OTP."}), 400
+        cur.execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(%s) AND purpose = 'guest_recovery'", (target_email,))
 
-        send_email(
-            subject="Your SwimTrackPro Guest Login Details",
-            html_content=details_html,
-            to_email=target_email,
-            to_name=account["username"] or "Guest Swimmer",
-        )
+    email_saved_new = False
+    if is_new_email or not info["stored_email"]:
+        account_repo.set_verified_email(phone, target_email, fallback_name=info["username"])
+        email_saved_new = True
 
-        return jsonify({
-            "success": True,
-            "email_saved_new": not bool(stored_email),
-            "login_details": {
-                "username": account["username"],
-                "phone": account["phone"],
-                "id_number": account["id_number"],
-                "swimmers": account["swimmers"],
-                "email": target_email,
-            },
-            "message": f"Email verified! Your login details have been sent to {target_email}.",
-        })
+    session.pop("guest_recovery_pending", None)
+    swimmers_str = ", ".join(info["swimmers"]) if info["swimmers"] else "None yet"
+    summary_html = (
+        f"<p>Hi {info['username']},</p>"
+        f"<p>Here are your recovered SwimTrackPro login details:</p>"
+        f"<ul><li><strong>Registered Name:</strong> {info['username']}</li>"
+        f"<li><strong>Mobile Number:</strong> {phone}</li>"
+        f"<li><strong>Swimmer ID:</strong> {info['id_number'] or 'Assigned on next booking'}</li>"
+        f"<li><strong>Swimmers:</strong> {swimmers_str}</li></ul>"
+    )
+    send_email("Your SwimTrackPro Login Details", summary_html, to_email=target_email, to_name=info["username"])
 
-    app.add_url_rule(
-        "/guest-forgot-details",
-        endpoint="guest_forgot_details",
-        view_func=guest_forgot_details,
-        methods=["GET"],
-    )
-    app.add_url_rule(
-        "/api/guest/recovery/lookup",
-        endpoint="guest_recovery_lookup",
-        view_func=guest_recovery_lookup,
-        methods=["POST"],
-    )
-    app.add_url_rule(
-        "/api/guest/recovery/send-otp",
-        endpoint="guest_recovery_send_otp",
-        view_func=guest_recovery_send_otp,
-        methods=["POST"],
-    )
-    def guest_check_phone_status():
-        payload = request.get_json(silent=True) or request.form or request.args
-        raw_phone = (payload.get("phone") or "").strip()
-        clean_phone = _clean_digits(raw_phone)
+    return jsonify({
+        "success": True,
+        "email_saved_new": email_saved_new,
+        "login_details": {
+            "username": info["username"],
+            "phone": phone,
+            "id_number": info["id_number"],
+            "swimmers": info["swimmers"],
+            "email": target_email,
+        },
+    })
 
-        from services.validation_service import validate_contact_number
-        is_valid_phone, phone_err = validate_contact_number(clean_phone)
-        if not is_valid_phone:
-            return jsonify({"success": False, "valid": False, "error": phone_err}), 400
 
-        conn = get_pg_connection()
-        cursor = conn.cursor()
-        try:
-            account = _lookup_guest_account_by_phone(cursor, clean_phone)
-        finally:
-            conn.close()
+def guest_check_phone_status():
+    payload = get_payload()
+    phone = clean_phone(payload.get("phone", ""))
+    if len(phone) != 10:
+        return jsonify({"success": False, "status": "invalid", "error": "Invalid phone number."}), 400
 
-        if account["is_blocked"]:
-            return jsonify({
-                "success": True,
-                "valid": True,
-                "exists": True,
-                "is_blocked": True,
-                "status": "blocked",
-            })
+    info = account_repo.get_guest_recovery_info(phone)
+    if not info["found"]:
+        return jsonify({"success": True, "status": "new", "exists": False})
+    if info["is_blocked"]:
+        return jsonify({"success": True, "status": "blocked", "exists": True, "is_blocked": True})
+    return jsonify({
+        "success": True,
+        "status": "existing",
+        "exists": True,
+        "has_email": bool(info["stored_email"] and "@" in info["stored_email"]),
+        "swimmers": info["swimmers"],
+    })
 
-        return jsonify({
-            "success": True,
-            "valid": True,
-            "exists": bool(account["found"]),
-            "is_blocked": False,
-            "status": "existing" if account["found"] else "new",
-        })
 
-    app.add_url_rule(
-        "/api/guest/check-phone-status",
-        endpoint="guest_check_phone_status",
-        view_func=guest_check_phone_status,
-        methods=["GET", "POST"],
-    )
-    app.add_url_rule(
-        "/api/guest/recovery/verify-otp",
-        endpoint="guest_recovery_verify_otp",
-        view_func=guest_recovery_verify_otp,
-        methods=["POST"],
-    )
+def register_authentication_routes(app):
+    """Register authentication and recovery routes (+ canonical /pages and /api/v1 aliases)."""
+    app.add_url_rule("/login", endpoint="login", view_func=login, methods=["GET", "POST"])
+    app.add_url_rule("/pages/login", endpoint="pages_login", view_func=login, methods=["GET", "POST"])
+    app.add_url_rule("/forgot-password", endpoint="forgot_password", view_func=forgot_password, methods=["GET", "POST"])
+    app.add_url_rule("/pages/forgot-password", endpoint="pages_forgot_password", view_func=forgot_password, methods=["GET", "POST"])
+    app.add_url_rule("/verify-otp", endpoint="verify_otp", view_func=verify_otp, methods=["POST"])
+    app.add_url_rule("/register", endpoint="register_page", view_func=register_page, methods=["GET"])
+    app.add_url_rule("/pages/register", endpoint="pages_register", view_func=register_page, methods=["GET"])
+    app.add_url_rule("/register_trainer", endpoint="register_trainer", view_func=register_trainer, methods=["POST"])
+    app.add_url_rule("/terms-agreement", endpoint="terms_agreement_page", view_func=terms_agreement_page, methods=["GET"])
+    app.add_url_rule("/pages/terms-agreement", endpoint="pages_terms_agreement", view_func=terms_agreement_page, methods=["GET"])
+    app.add_url_rule("/guest-forgot-details", endpoint="guest_forgot_details", view_func=guest_forgot_details, methods=["GET"])
+    app.add_url_rule("/pages/guest-forgot-details", endpoint="pages_guest_forgot_details", view_func=guest_forgot_details, methods=["GET"])
 
-    app.add_url_rule(
-        "/login",
-        endpoint="login",
-        view_func=login,
-        methods=["GET", "POST"],
-    )
-    app.add_url_rule(
-        "/forgot-password",
-        endpoint="forgot_password",
-        view_func=forgot_password,
-        methods=["GET", "POST"],
-    )
-    app.add_url_rule(
-        "/verify-otp",
-        endpoint="verify_otp",
-        view_func=verify_otp,
-        methods=["POST"],
-    )
-    app.add_url_rule(
-        "/register",
-        endpoint="register_page",
-        view_func=register_page,
-        methods=["GET"],
-    )
-    app.add_url_rule(
-        "/register_trainer",
-        endpoint="register_trainer",
-        view_func=register_trainer,
-        methods=["POST"],
-    )
-    app.add_url_rule(
-        "/terms-agreement",
-        endpoint="terms_agreement_page",
-        view_func=terms_agreement_page,
-        methods=["GET"],
-    )
+    # Guest recovery & phone status APIs (+ /api/v1 aliases)
+    app.add_url_rule("/api/guest/recovery/lookup", endpoint="guest_recovery_lookup", view_func=guest_recovery_lookup, methods=["POST"])
+    app.add_url_rule("/api/v1/auth/recovery/lookup", endpoint="api_v1_recovery_lookup", view_func=guest_recovery_lookup, methods=["POST"])
+    app.add_url_rule("/api/guest/recovery/send-otp", endpoint="guest_recovery_send_otp", view_func=guest_recovery_send_otp, methods=["POST"])
+    app.add_url_rule("/api/v1/auth/recovery/send-otp", endpoint="api_v1_recovery_send_otp", view_func=guest_recovery_send_otp, methods=["POST"])
+    app.add_url_rule("/api/guest/recovery/verify-otp", endpoint="guest_recovery_verify_otp", view_func=guest_recovery_verify_otp, methods=["POST"])
+    app.add_url_rule("/api/v1/auth/recovery/verify-otp", endpoint="api_v1_recovery_verify_otp", view_func=guest_recovery_verify_otp, methods=["POST"])
+    app.add_url_rule("/api/guest/check-phone-status", endpoint="guest_check_phone_status", view_func=guest_check_phone_status, methods=["GET", "POST"])
+    app.add_url_rule("/api/v1/auth/check-phone", endpoint="api_v1_check_phone", view_func=guest_check_phone_status, methods=["GET", "POST"])

@@ -582,17 +582,16 @@ const calendarGrid = document.getElementById('calendarGrid');
 const studentSelect = document.getElementById('studentSelect');
 
 
+let _bookingConflictReqId = 0;
+
 function checkLocationConflict() {
-  // Trainer availability is global. Check every booking regardless of owner.
-  const bookings = window.allBookingsData || window.bookingsData || [];
-  if (!Array.isArray(bookings) || bookings.length === 0) {
-    return;
-  }
   const dateInput = document.querySelector('input[name="date"]');
   const locationInput = document.querySelector('input[name="location"]');
   const timeSelect = document.getElementById('timeSelect');
   const confirmBookingBtn = document.getElementById('confirmBookingBtn');
   const warning = document.getElementById('locationConflictWarning');
+  const info = document.getElementById('groupSessionInfo');
+  const step1NextBtn = document.getElementById('step1NextBtn');
 
   if (!dateInput || !locationInput || !timeSelect || !confirmBookingBtn || !warning) {
     return;
@@ -600,123 +599,71 @@ function checkLocationConflict() {
 
   const selectedDate = (dateInput.value || '').trim();
   const selectedTime = (timeSelect.value || '').trim();
-  const selectedLocation = (locationInput.value || '').trim().toLowerCase();
+  const selectedLocation = (locationInput.value || '').trim();
+  const selectedTrainer = (document.getElementById('coachSelect')?.value || '').trim();
+  const studentSelectEl = document.getElementById('studentSelect');
+  const currentSwimmer = studentSelectEl ? studentSelectEl.value.trim() : '';
 
-  // Helper to convert "06:30 AM" to minutes since midnight
-  function parseTimeToMinutes(t) {
-    if (!t) return null;
-    // Expects format "hh:mm AM/PM"
-    const match = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!match) return null;
-    let hour = parseInt(match[1], 10);
-    const min = parseInt(match[2], 10);
-    const ampm = match[3].toUpperCase();
-    if (ampm === 'PM' && hour !== 12) hour += 12;
-    if (ampm === 'AM' && hour === 12) hour = 0;
-    return hour * 60 + min;
-  }
-
-  // Hide warning and info if not all required fields
   if (!selectedDate || !selectedTime || !selectedLocation) {
     warning.style.display = 'none';
-    const info = document.getElementById('groupSessionInfo');
     if (info) info.style.display = 'none';
     updateSwimmerBookingState();
     return;
   }
 
-  const selectedTimeMinutes = parseTimeToMinutes(selectedTime);
-  if (selectedTimeMinutes === null) {
-    warning.style.display = 'none';
-    const info = document.getElementById('groupSessionInfo');
-    if (info) info.style.display = 'none';
-    updateSwimmerBookingState();
+  const endDateVal = (document.querySelector('input[name="end_date"]')?.value || selectedDate).trim();
+  const selectedDaysVal = (document.getElementById('selectedDaysInput')?.value || '').trim();
+
+  if (window.SwimUI && typeof window.SwimUI.checkSlotConflict === 'function') {
+    const reqId = ++_bookingConflictReqId;
+    window.SwimUI.checkSlotConflict({
+      trainer_username: selectedTrainer || 'asdf',
+      start_date: selectedDate,
+      end_date: endDateVal,
+      selected_days: selectedDaysVal,
+      time: selectedTime,
+      location: selectedLocation,
+      student: currentSwimmer,
+    }).then((res) => {
+      if (reqId !== _bookingConflictReqId) return;
+      const hasConflict = Boolean(res && (res.location_conflict || res.duplicate_error));
+      if (hasConflict) {
+        warning.textContent = res.location_conflict || res.duplicate_error;
+        warning.style.display = 'block';
+        confirmBookingBtn.disabled = true;
+        if (step1NextBtn) step1NextBtn.disabled = true;
+        if (info) info.style.display = 'none';
+        return;
+      }
+
+      warning.style.display = 'none';
+      confirmBookingBtn.disabled = false;
+      if (step1NextBtn) step1NextBtn.disabled = false;
+
+      const names = Array.isArray(res && res.group_swimmers) ? res.group_swimmers : [];
+      if (names.length > 0) {
+        let infoAlert = document.getElementById('groupSessionInfo');
+        if (!infoAlert) {
+          infoAlert = document.createElement('div');
+          infoAlert.id = 'groupSessionInfo';
+          infoAlert.className = 'alert alert-info mt-2';
+          warning.parentNode.insertBefore(infoAlert, warning.nextSibling);
+        }
+        infoAlert.style.display = 'block';
+        infoAlert.textContent = names.length === 1
+          ? `You are swimming along with ${names[0]}.`
+          : `You are swimming along with ${names[0]}, ${names[1]}${names.length > 2 ? ` and ${names.length - 2} others` : ''}.`;
+      } else if (info) {
+        info.style.display = 'none';
+      }
+      updateSwimmerBookingState();
+    }).catch(() => {
+      updateSwimmerBookingState();
+    });
     return;
   }
 
-  const selectedTrainer = (document.getElementById('coachSelect')?.value || '').trim();
-
-  let locationConflict = false;
-  let groupSwimmers = new Set();
-
-  for (const booking of bookings) {
-    if (!selectedTrainer || booking.trainer_username !== selectedTrainer) continue;
-    
-    // Use calendar_dates (array) if present, else skip
-    const calendarDates = Array.isArray(booking.calendar_dates) ? booking.calendar_dates : [];
-    if (!calendarDates.includes(selectedDate)) continue;
-    const bookingTime = String(booking.time || '').trim();
-    const bookingTimeMinutes = parseTimeToMinutes(bookingTime);
-    if (bookingTimeMinutes === null) continue;
-    const minuteDiff = Math.abs(bookingTimeMinutes - selectedTimeMinutes);
-    if (minuteDiff >= 60) continue; // Only check if time diff is less than 60
-    const bookingLocation = String(booking.location || '').trim().toLowerCase();
-    const isSameLocation = bookingLocation.includes(selectedLocation) || selectedLocation.includes(bookingLocation);
-    if (!isSameLocation) {
-      // Location conflict
-      locationConflict = true;
-      break;
-    } else {
-      // Same location, group session
-      if (booking.student) {
-        groupSwimmers.add(booking.student);
-      }
-    }
-  }
-
-  // Remove current swimmer (if present) from groupSwimmers (i.e., don't show own name)
-  // Only used for group session info, not for location conflict detection.
-  const studentSelect = document.getElementById('studentSelect');
-  let currentSwimmer = '';
-  if (studentSelect) {
-    if (studentSelect.tagName === 'INPUT') {
-      currentSwimmer = studentSelect.value.trim();
-    } else if (studentSelect.tagName === 'SELECT') {
-      currentSwimmer = studentSelect.value.trim();
-    }
-  }
-  if (currentSwimmer) groupSwimmers.delete(currentSwimmer);
-
-  const info = document.getElementById('groupSessionInfo');
-  const step1NextBtn = document.getElementById('step1NextBtn');
-
-  if (locationConflict) {
-    warning.style.display = 'block';
-    confirmBookingBtn.disabled = true;
-    if (step1NextBtn) step1NextBtn.disabled = true;
-    // Hide group info if present
-    if (info) info.style.display = 'none';
-    return;
-  } else {
-    warning.style.display = 'none';
-    confirmBookingBtn.disabled = false;
-    if (step1NextBtn) step1NextBtn.disabled = false;
-
-    // Show info about group swimmers if any
-    if (groupSwimmers.size > 0) {
-      // Create or update info alert
-      let infoAlert = info;
-      if (!infoAlert) {
-        // Insert after warning
-        infoAlert = document.createElement('div');
-        infoAlert.id = 'groupSessionInfo';
-        infoAlert.className = 'alert alert-info mt-2';
-        warning.parentNode.insertBefore(infoAlert, warning.nextSibling);
-      }
-      infoAlert.style.display = 'block';
-      const names = Array.from(groupSwimmers);
-      if (names.length === 1) {
-        infoAlert.textContent = `You are swimming along with ${names[0]}.`;
-      } else if (names.length > 1) {
-        infoAlert.textContent = `You are swimming along with ${names[0]}, ${names[1]} and ${names.length - 2} others.`;
-      }
-    } else {
-      // Hide/remove info alert if present
-      if (info) info.style.display = 'none';
-    }
-
-    updateSwimmerBookingState();
-  }
+  updateSwimmerBookingState();
 }
 
 function resetBookingForm() {

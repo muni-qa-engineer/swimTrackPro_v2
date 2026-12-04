@@ -1,6 +1,10 @@
 __pycache__/
+*.pyc
+.pytest_cache/
 venv/
 .env
-config.py
+/config.py
 *.sqlite3
+*.db
 .DS_Store
+scratch/

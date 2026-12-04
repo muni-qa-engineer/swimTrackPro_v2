@@ -2,31 +2,32 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import calendar
 
-from swimtrackpro.runtime import get_pg_connection
+from core.db import get_db
+from core.security import clean_phone
 from services.settings_service import get_setting
 from services.pricing_service import get_pricing_config_dict
 
-def get_admin_dashboard_data(current_user, data):
-    """Fetch and process data specifically for the Admin dashboard."""
-    conn = get_pg_connection()
+def get_admin_dashboard_data(current_user, data=None):
+    """Fetch and process data specifically for the Admin dashboard using pooled queries."""
+    from core.db import get_db
+    from repositories import booking_repo, notice_repo
+
+    if data is None:
+        all_bookings = booking_repo.list_bookings_for_admin()
+        data = {"bookings": all_bookings, "students": []}
+
+    conn = get_db()
     cursor = conn.cursor()
-    
+
     # Fetch trainers
-    try:
-        cursor.execute("SELECT username, name, phone, email, experience, qualification, currently_working, residence_location, rating, is_approved, is_blocked, photos, id_proof, id_proof_file, qualification_file, id_proof_status, qualification_status FROM trainers ORDER BY name")
-        trainer_rows = cursor.fetchall()
-    except Exception:
-        conn.rollback()
-        try:
-            cursor.execute("ALTER TABLE trainers ADD COLUMN IF NOT EXISTS id_proof_status TEXT DEFAULT 'pending'")
-            cursor.execute("ALTER TABLE trainers ADD COLUMN IF NOT EXISTS qualification_status TEXT DEFAULT 'pending'")
-            conn.commit()
-            cursor.execute("SELECT username, name, phone, email, experience, qualification, currently_working, residence_location, rating, is_approved, is_blocked, photos, id_proof, id_proof_file, qualification_file, id_proof_status, qualification_status FROM trainers ORDER BY name")
-            trainer_rows = cursor.fetchall()
-        except Exception:
-            conn.rollback()
-            cursor.execute("SELECT username, name, phone, email, experience, qualification, currently_working, residence_location, rating, is_approved, is_blocked, photos, id_proof, id_proof_file, qualification_file FROM trainers ORDER BY name")
-            trainer_rows = cursor.fetchall()
+    cursor.execute("""
+        SELECT username, name, phone, email, experience, qualification, currently_working,
+               residence_location, rating, is_approved, is_blocked, photos, id_proof,
+               id_proof_file, qualification_file, id_proof_status, qualification_status
+        FROM trainers
+        ORDER BY name
+    """)
+    trainer_rows = cursor.fetchall()
 
     trainers_list = []
     for row in trainer_rows:
@@ -45,31 +46,36 @@ def get_admin_dashboard_data(current_user, data):
             'is_approved': row[9],
             'is_blocked': row[10],
             'photos': photos_list,
-            'id_proof': row[12] if len(row) > 12 and row[12] else "",
-            'id_proof_file': row[13] if len(row) > 13 and row[13] else "",
-            'qualification_file': row[14] if len(row) > 14 and row[14] else "",
-            'id_proof_status': row[15] if len(row) > 15 and row[15] else "pending",
-            'qualification_status': row[16] if len(row) > 16 and row[16] else "pending"
+            'id_proof': row[12] or "",
+            'id_proof_file': row[13] or "",
+            'qualification_file': row[14] or "",
+            'id_proof_status': row[15] or "pending",
+            'qualification_status': row[16] or "pending"
         })
-        
-    # Fetch user activities
-    cursor.execute("SELECT user_name, phone, role, current_login, previous_login FROM user_activity ORDER BY current_login DESC")
-    activities_list = []
-    for row in cursor.fetchall():
-        activities_list.append({
+
+    # Fetch recent guest account activity
+    cursor.execute("""
+        SELECT owner_name, phone, 'guest', current_login, previous_login
+        FROM accounts
+        WHERE current_login IS NOT NULL
+        ORDER BY current_login DESC
+        LIMIT 50
+    """)
+    activities_list = [
+        {
             'user_name': row[0],
             'phone': row[1],
             'role': row[2],
             'current_login': row[3].strftime('%Y-%m-%d %H:%M:%S') if row[3] else '--',
             'previous_login': row[4].strftime('%Y-%m-%d %H:%M:%S') if row[4] else '--'
-        })
-        
+        }
+        for row in cursor.fetchall()
+    ]
+
     # Fetch package pause audit logs
-    cursor.execute("SELECT id, booking_id, action, performed_by, pause_date, resume_date, is_auto_resume, reason, ip_address, created_at FROM package_pause_audit ORDER BY created_at DESC")
-    audit_rows = cursor.fetchall()
-    audit_logs = []
-    for r in audit_rows:
-        audit_logs.append({
+    cursor.execute("SELECT id, booking_id, action, performed_by, pause_date, resume_date, is_auto_resume, reason, ip_address, created_at FROM package_pause_audit ORDER BY created_at DESC LIMIT 100")
+    audit_logs = [
+        {
             'id': r[0],
             'booking_id': r[1],
             'action': r[2],
@@ -80,19 +86,17 @@ def get_admin_dashboard_data(current_user, data):
             'reason': r[7],
             'ip_address': r[8],
             'created_at': r[9].strftime('%Y-%m-%d %H:%M:%S') if r[9] else '--'
-        })
-        
+        }
+        for r in cursor.fetchall()
+    ]
 
-
-    # Calculate today's sessions and weekly distribution from full bookings data
+    # Calculate today's sessions and weekly distribution
     today_str = datetime.now(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')
     today_sessions = []
-    
     days_of_week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     day_counts = {d: 0 for d in days_of_week}
-    
+
     bookings_data = [b for b in data.get('bookings', []) if b.get('payment_request') != 'unconfirmed']
-    
     for b in bookings_data:
         if today_str in b.get('calendar_dates', []):
             today_sessions.append({
@@ -107,13 +111,12 @@ def get_admin_dashboard_data(current_user, data):
             for day in days_of_week:
                 if day.lower() in sel_days.lower():
                     day_counts[day] += 1
-                    
+
     paused_bookings = [b for b in bookings_data if str(b.get('pause_status')).upper() == 'PAUSED']
     paused_packages_count = len(paused_bookings)
-    
     today_date = datetime.now(ZoneInfo('Asia/Kolkata')).date()
     auto_resume_today_count = sum(1 for b in paused_bookings if b.get('auto_resume_date') == today_str)
-    
+
     paused_this_week_count = 0
     for b in paused_bookings:
         p_date_str = b.get('pause_date')
@@ -124,33 +127,37 @@ def get_admin_dashboard_data(current_user, data):
                     paused_this_week_count += 1
             except ValueError:
                 pass
-                
+
     resume_pending_count = sum(1 for b in bookings_data if b.get('pause_status') == 'Approval Pending')
     chart_data = [day_counts[d] for d in days_of_week]
-    
-    # Fetch Packages
-    cursor.execute("SELECT id, category, package_name, base_price, discount_percentage FROM packages ORDER BY id")
-    packages_list = []
-    for row in cursor.fetchall():
-        packages_list.append({
-            'id': row[0],
-            'category': row[1],
-            'package_name': row[2],
-            'base_price': row[3],
-            'discount_percentage': row[4]
-        })
-        
+
+    # Fetch normalized pricing plans
+    packages_list = [
+        {
+            'id': idx + 1,
+            'category': p['category'],
+            'package_name': p['package_key'],
+            'base_price': p['base_price'],
+            'discount_percentage': p['discount_percentage'],
+        }
+        for idx, p in enumerate(notice_repo.get_pricing_plans())
+    ]
+
     cursor.execute("SELECT id, image_url FROM homepage_carousel ORDER BY created_at DESC")
     carousel_images = [{'id': row[0], 'url': row[1]} for row in cursor.fetchall()]
 
-    # Fetch all gallery photos for Gallery management tab
+    # Fetch all gallery photos joined with trainer info
     gallery_photos = []
     gallery_by_coach = {}
     try:
         cursor.execute("""
-            SELECT id, photo_url, coach_username, coach_name, coach_id, section, caption, is_published, uploaded_by, created_at
-            FROM gallery_photos
-            ORDER BY created_at DESC
+            SELECT g.id, g.photo_url, COALESCE(g.trainer_username, ''),
+                   COALESCE(t.name, g.display_label, 'Admin / Academy'),
+                   COALESCE(t.id_number, 'STP-PLATFORM'),
+                   g.section, g.caption, g.is_published, g.uploaded_by, g.created_at
+            FROM gallery_photos g
+            LEFT JOIN trainers t ON LOWER(t.username) = LOWER(g.trainer_username)
+            ORDER BY g.created_at DESC
         """)
         for row in cursor.fetchall():
             item = {
@@ -166,7 +173,7 @@ def get_admin_dashboard_data(current_user, data):
                 'created_at': row[9].strftime('%Y-%m-%d %H:%M') if row[9] else ''
             }
             gallery_photos.append(item)
-            
+
             c_key = f"{item['coach_name']} • {item['coach_id']}"
             if c_key not in gallery_by_coach:
                 gallery_by_coach[c_key] = {
@@ -178,9 +185,6 @@ def get_admin_dashboard_data(current_user, data):
             gallery_by_coach[c_key]['photos'].append(item)
     except Exception as ge:
         print("Note: Gallery photos query in dashboard_service:", ge)
-        conn.rollback()
-
-    conn.close()
 
     published_gallery_count = sum(1 for p in gallery_photos if p['is_published'])
     pending_gallery_count = len(gallery_photos) - published_gallery_count
@@ -206,39 +210,38 @@ def get_admin_dashboard_data(current_user, data):
         'pricing_config': get_pricing_config_dict()
     }
 
+
 def get_all_packages():
-    """Fetch all packages for the landing page."""
-    conn = get_pg_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, category, package_name, base_price, discount_percentage FROM packages")
-    packages = []
-    for row in cursor.fetchall():
-        bp = row[3]
-        dp = row[4]
+    """Fetch normalized pricing plans grouped for templates."""
+    from repositories.notice_repo import get_pricing_plans
+    pkg_dict = {}
+    for idx, p in enumerate(get_pricing_plans()):
+        bp = p['base_price']
+        dp = p['discount_percentage']
         final_price = int(bp - (bp * dp / 100.0)) if dp > 0 else bp
-        packages.append({
-            'id': row[0],
-            'category': row[1],
-            'package_name': row[2],
+        item = {
+            'id': idx + 1,
+            'category': p['category'],
+            'package_name': p['package_key'],
             'base_price': bp,
             'discount_percentage': dp,
-            'final_price': final_price
-        })
-    conn.close()
-    
-    # Convert to a dictionary for easier access in Jinja
-    pkg_dict = {}
-    for p in packages:
-        if p['category'] not in pkg_dict:
-            pkg_dict[p['category']] = {}
-        pkg_dict[p['category']][p['package_name']] = p
-        
+            'final_price': final_price,
+        }
+        pkg_dict.setdefault(p['category'], {})[p['package_key']] = item
     return pkg_dict
 
-def get_trainer_dashboard_data(trainer_username, data):
+
+def get_trainer_dashboard_data(trainer_username, data=None):
     """Fetch and process data specifically for the Trainer dashboard."""
+    if data is None:
+        from repositories import booking_repo
+        user_bookings = [
+            b for b in booking_repo.list_bookings_for_trainer(trainer_username)
+            if b.get('payment_request') != 'unconfirmed'
+        ]
+        data = {'bookings': user_bookings, 'students': []}
     trainer_user_lower = (trainer_username or 'asdf').strip().lower()
-    
+
     user_bookings = [
         b for b in data.get('bookings', [])
         if (b.get('trainer_username') or 'asdf').strip().lower() == trainer_user_lower
@@ -315,10 +318,10 @@ def get_trainer_dashboard_data(trainer_username, data):
     avg_rating = 0.0
     available_slots = "[]"
     try:
-        from swimtrackpro.runtime import get_pg_connection
-        conn = get_pg_connection()
+        from core.db import get_db
+        conn = get_db()
         cursor = conn.cursor()
-        
+
         cursor.execute("SELECT rating, available_slots FROM trainers WHERE LOWER(username) = LOWER(%s)", (trainer_username,))
         row = cursor.fetchone()
         if row:
@@ -326,23 +329,22 @@ def get_trainer_dashboard_data(trainer_username, data):
                 avg_rating = float(row[0])
             if row[1]:
                 available_slots = row[1]
-            
+
         cursor.execute("""
-            SELECT guest_name, rating, pros, cons, created_at 
-            FROM coach_feedback 
-            WHERE LOWER(trainer_username) = LOWER(%s)
-            ORDER BY created_at DESC LIMIT 10
+            SELECT COALESCE(a.owner_name, 'Swimmer'), cf.rating, cf.comment, cf.created_at
+            FROM coach_feedback cf
+            LEFT JOIN accounts a ON a.id = cf.account_id
+            WHERE LOWER(cf.trainer_username) = LOWER(%s)
+            ORDER BY cf.created_at DESC LIMIT 10
         """, (trainer_username,))
-        
+
         for f in cursor.fetchall():
             feedbacks.append({
                 'guest_name': f[0],
                 'rating': f[1],
-                'pros': f[2],
-                'cons': f[3],
-                'created_at': f[4].strftime('%b %d, %Y') if f[4] else ''
+                'comment': f[2] or '',
+                'created_at': f[3].strftime('%b %d, %Y') if f[3] else ''
             })
-        conn.close()
     except Exception as e:
         print(f"Error fetching feedback: {e}")
 
@@ -414,76 +416,56 @@ def get_trainer_dashboard_data(trainer_username, data):
     
     return base_data
 
-def get_guest_dashboard_data(current_user, current_phone, data):
-    """Fetch and process data specifically for the Guest dashboard."""
-    import re
-    def clean_phone(p):
-        if not p: return ""
-        return re.sub(r"\D", "", str(p))
-        
+def get_guest_dashboard_data(current_user, current_phone, data=None):
+    """Fetch and process data specifically for the Guest dashboard using targeted JOINs."""
+    from repositories import account_repo, booking_repo
+
     current_user_lower = (current_user or '').strip().lower()
     current_phone_clean = clean_phone(current_phone)
-    
-    user_bookings = []
-    for b in data.get('bookings', []):
-        if str(b.get('owner_phone') or '').startswith('ARCHIVED'):
-            continue
-        b_phone_clean = clean_phone(b.get('owner_phone'))
-        phone_match = False
-        if current_phone_clean and b_phone_clean:
-            phone_match = (current_phone_clean == b_phone_clean or 
-                           current_phone_clean.endswith(b_phone_clean) or 
-                           b_phone_clean.endswith(current_phone_clean))
-        
-        if (b.get('owner_name') or '').strip().lower() == current_user_lower and phone_match and b.get('payment_request') != 'unconfirmed':
-            user_bookings.append(b)
 
-    user_students = []
-    for s in data.get('students', []):
-        if isinstance(s, dict):
-            s_phone_clean = clean_phone(s.get('owner_phone'))
-            phone_match = False
-            if current_phone_clean and s_phone_clean:
-                phone_match = (current_phone_clean == s_phone_clean or 
-                               current_phone_clean.endswith(s_phone_clean) or 
-                               s_phone_clean.endswith(current_phone_clean))
-            
-            if (s.get('owner_name') or '').strip().lower() == current_user_lower and phone_match:
-                user_students.append(s)
+    if data is None:
+        acc = account_repo.find_account_by_phone(current_phone_clean)
+        user_bookings = booking_repo.list_bookings_for_guest(account_id=acc['id']) if acc else []
+        user_students = account_repo.get_students_for_account(acc['id']) if acc else []
+    else:
+        user_bookings = [
+            b for b in data.get('bookings', [])
+            if b.get('payment_request') != 'unconfirmed'
+            and clean_phone(b.get('owner_phone')) == current_phone_clean
+        ]
+        user_students = [
+            s for s in data.get('students', [])
+            if isinstance(s, dict) and clean_phone(s.get('owner_phone')) == current_phone_clean
+        ]
     result = _process_common_dashboard_data(user_bookings, user_students, 'guest', current_user)
-    
-    from swimtrackpro.runtime import get_pg_connection
+
     coaches_list = []
     favorite_usernames = set()
     try:
-        conn = get_pg_connection()
+        conn = get_db()
         cursor = conn.cursor()
-        
-        # Get favorites for this guest
-        cursor.execute("SELECT trainer_username FROM guest_favorites WHERE guest_phone = %s", (current_phone,))
+
+        cursor.execute(
+            """
+            SELECT gf.trainer_username
+            FROM guest_favorites gf
+            JOIN accounts a ON a.id = gf.account_id
+            WHERE a.phone = %s
+            """,
+            (current_phone_clean,),
+        )
         favorite_usernames = {row[0] for row in cursor.fetchall()}
-        
-        # Get approved coaches with their id_numbers
+
         cursor.execute("""
-            SELECT username, name, experience, qualification, currently_working, residence_location, rating, photos, bio, specialties, instagram, facebook, twitter, youtube, id_number
+            SELECT username, name, experience, qualification, currently_working, residence_location,
+                   rating, photos, bio, specialties, instagram, facebook, twitter, youtube,
+                   id_number, profile_pic_url
             FROM trainers
-            WHERE is_approved = TRUE
+            WHERE is_approved = TRUE AND COALESCE(is_blocked, FALSE) = FALSE
             ORDER BY rating DESC, name
         """)
-        
-        trainer_rows = cursor.fetchall()
-        
-        # Collect all id_numbers to batch-fetch profile pictures
-        id_numbers = [r[14] for r in trainer_rows if r[14]]
-        profile_pics_map = {}
-        if id_numbers:
-            cursor.execute("SELECT id_number, filename FROM profile_pictures WHERE id_number = ANY(%s)", (id_numbers,))
-            for pic_row in cursor.fetchall():
-                profile_pics_map[pic_row[0]] = pic_row[1]
-        
-        for row in trainer_rows:
-            trainer_id_number = row[14] or ""
-            profile_pic = profile_pics_map.get(trainer_id_number, "")
+
+        for row in cursor.fetchall():
             coaches_list.append({
                 'username': row[0],
                 'name': row[1],
@@ -500,13 +482,11 @@ def get_guest_dashboard_data(current_user, current_phone, data):
                 'twitter': row[12],
                 'youtube': row[13],
                 'is_favorited': row[0] in favorite_usernames,
-                'profile_pic': profile_pic
+                'profile_pic': row[15] or ''
             })
-            
-        conn.close()
     except Exception as e:
         print("Error fetching coaches for guest dashboard:", e)
-        
+
     result['available_coaches'] = coaches_list
     return result
 
@@ -809,9 +789,10 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
         
     user_students = enriched_students
 
-    conn = get_pg_connection()
+    from core.db import get_db
+    conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT DISTINCT location FROM bookings WHERE location IS NOT NULL AND TRIM(location) <> '' ORDER BY location")
+    cursor.execute("SELECT DISTINCT location_snapshot FROM bookings WHERE location_snapshot IS NOT NULL AND TRIM(location_snapshot) <> '' ORDER BY location_snapshot")
     location_suggestions = [row[0] for row in cursor.fetchall() if row[0]]
 
     # Notifications & Notices
@@ -875,7 +856,6 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
                 notification_list.append(f"🔄 Make-up credit available for {b.get('student')} (Valid until {b.get('valid_until')}).")
                 
     notification_count = len(notification_list)
-    conn.close()
 
     return {
         'bookings': user_bookings,

@@ -1,628 +1,269 @@
 {
   "info": {
-    "_postman_id": "swimtrackpro-api-collection",
-    "name": "SwimTrackPro API & Route Collection",
-    "description": "Comprehensive Postman collection for testing SwimTrackPro endpoints across Authentication, Bookings, Pricing, Admin operations, and Trainer workflows.\n\nNote: SwimTrackPro uses cookie-based sessions ('swimtrackpro_session'). When you call any of the login endpoints in the 'Authentication' folder, Postman will automatically store the session cookie and attach it to all subsequent authenticated requests.",
+    "_postman_id": "a9c4e710-2026-4d8a-9b1f-swimtrackprov2",
+    "name": "SwimTrackPro API v2 Collection",
+    "description": "Organized Postman collection for SwimTrackPro v2 Architecture (Doorstep Swimming Coaching Platform). Includes /healthz, /pages/* views, /api/v1/* endpoints, Auth, Bookings, Client Locations, Payments, Make-Up Credits, Notices, and Admin APIs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "base_url",
-      "value": "http://127.0.0.1:5001",
-      "type": "string",
-      "description": "Set to http://127.0.0.1:5001 for local testing, or https://swimtrackpro.onrender.com for production testing"
-    },
-    {
-      "key": "booking_id",
-      "value": "STP000001",
-      "type": "string"
-    },
-    {
-      "key": "trainer_username",
-      "value": "m1400",
-      "type": "string"
-    }
+    { "key": "base_url", "value": "http://127.0.0.1:5001" },
+    { "key": "booking_id", "value": "" },
+    { "key": "trainer_username", "value": "asdf" },
+    { "key": "guest_phone", "value": "9164551387" }
   ],
   "item": [
     {
-      "name": "01. Authentication & Users",
+      "name": "1. Health & Public",
       "item": [
         {
-          "name": "Login - Super Admin",
+          "name": "Health Check (/healthz)",
+          "request": { "method": "GET", "url": "{{base_url}}/healthz" }
+        },
+        {
+          "name": "API v1 Health",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/health" }
+        },
+        {
+          "name": "Landing Page (/pages/home)",
+          "request": { "method": "GET", "url": "{{base_url}}/pages/home" }
+        },
+        {
+          "name": "Pricing Config (/api/v1/pricing)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/pricing" }
+        },
+        {
+          "name": "Pricing Quote (/api/v1/pricing/quote)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"package\": \"Monthly\",\n  \"persons\": 2,\n  \"weekly_days\": 3\n}" },
+            "url": "{{base_url}}/api/v1/pricing/quote"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication & Recovery",
+      "item": [
+        {
+          "name": "Guest Sign In",
+          "request": {
+            "method": "POST",
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "role", "value": "admin", "type": "text" },
-                { "key": "name", "value": "admin", "type": "text" },
-                { "key": "password", "value": "admin123", "type": "text" },
-                { "key": "remember_me", "value": "on", "type": "text" }
+                { "key": "role", "value": "guest" },
+                { "key": "name", "value": "Munisekhar" },
+                { "key": "phone", "value": "{{guest_phone}}" }
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            },
-            "description": "Authenticates as Super Admin and stores the session cookie."
+            "url": "{{base_url}}/login"
           }
         },
         {
-          "name": "Login - Trainer / Coach",
+          "name": "Coach Sign In",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "role", "value": "trainer", "type": "text" },
-                { "key": "name", "value": "{{trainer_username}}", "type": "text" },
-                { "key": "password", "value": "trainer_password_here", "type": "text" },
-                { "key": "remember_me", "value": "on", "type": "text" }
+                { "key": "role", "value": "trainer" },
+                { "key": "name", "value": "{{trainer_username}}" },
+                { "key": "password", "value": "123" }
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            },
-            "description": "Authenticates as an approved trainer."
+            "url": "{{base_url}}/login"
           }
         },
         {
-          "name": "Login - Guest / Swimmer",
+          "name": "Admin Sign In",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "role", "value": "guest", "type": "text" },
-                { "key": "name", "value": "Munisekhar", "type": "text" },
-                { "key": "phone", "value": "9133851400", "type": "text" },
-                { "key": "remember_me", "value": "on", "type": "text" }
+                { "key": "role", "value": "admin" },
+                { "key": "name", "value": "admin" },
+                { "key": "password", "value": "password" }
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            },
-            "description": "Authenticates as a guest/swimmer using Name and Phone."
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Check Phone Status (/api/v1/auth/check-phone)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"{{guest_phone}}\"\n}" },
+            "url": "{{base_url}}/api/v1/auth/check-phone"
+          }
+        },
+        {
+          "name": "Guest Recovery Lookup",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"{{guest_phone}}\"\n}" },
+            "url": "{{base_url}}/api/v1/auth/recovery/lookup"
+          }
+        },
+        {
+          "name": "Guest Recovery Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"{{guest_phone}}\",\n  \"email\": \"swimmer@example.com\"\n}" },
+            "url": "{{base_url}}/api/v1/auth/recovery/send-otp"
           }
         },
         {
           "name": "Logout",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{base_url}}/logout",
-              "host": ["{{base_url}}"],
-              "path": ["logout"]
-            },
-            "description": "Clears current session cookie."
-          }
-        },
-        {
-          "name": "Register Coach",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                { "key": "username", "value": "testcoach1", "type": "text" },
-                { "key": "password", "value": "SecurePass123!", "type": "text" },
-                { "key": "name", "value": "Test Coach", "type": "text" },
-                { "key": "phone", "value": "9876543210", "type": "text" },
-                { "key": "email", "value": "coach@example.com", "type": "text" },
-                { "key": "experience", "value": "5 years", "type": "text" },
-                { "key": "qualification", "value": "FINA Certified", "type": "text" },
-                { "key": "currently_working", "value": "Sports Academy", "type": "text" },
-                { "key": "residence_location", "value": "Hyderabad", "type": "text" },
-                { "key": "id_proof", "value": "Aadhaar Card", "type": "text" },
-                { "key": "id_proof_file", "type": "file", "src": "" },
-                { "key": "qualification_file", "type": "file", "src": "" },
-                { "key": "consent_accepted", "value": "on", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/register_trainer",
-              "host": ["{{base_url}}"],
-              "path": ["register_trainer"]
-            },
-            "description": "Registers a new coach (uploads ID proof and qualification certificate). Triggers coach confirmation & admin alert emails."
-          }
-        },
-        {
-          "name": "Forgot Password - Request OTP",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "email", "value": "coach@example.com", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/forgot-password",
-              "host": ["{{base_url}}"],
-              "path": ["forgot-password"]
-            }
-          }
-        },
-        {
-          "name": "Verify OTP & Reset Password",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "email", "value": "coach@example.com", "type": "text" },
-                { "key": "otp", "value": "123456", "type": "text" },
-                { "key": "new_password", "value": "NewPassword123!", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/verify-otp",
-              "host": ["{{base_url}}"],
-              "path": ["verify-otp"]
-            }
-          }
+          "request": { "method": "GET", "url": "{{base_url}}/logout" }
         }
       ]
     },
     {
-      "name": "02. Pricing & Public APIs",
+      "name": "3. Pages (/pages/*)",
+      "item": [
+        { "name": "Dashboard", "request": { "method": "GET", "url": "{{base_url}}/pages/dashboard" } },
+        { "name": "Booking Page", "request": { "method": "GET", "url": "{{base_url}}/pages/booking" } },
+        { "name": "My Bookings", "request": { "method": "GET", "url": "{{base_url}}/pages/my-bookings" } },
+        { "name": "Calendar", "request": { "method": "GET", "url": "{{base_url}}/pages/calendar" } },
+        { "name": "Payments", "request": { "method": "GET", "url": "{{base_url}}/pages/payments" } },
+        { "name": "Profile", "request": { "method": "GET", "url": "{{base_url}}/pages/profile" } },
+        { "name": "About Coach", "request": { "method": "GET", "url": "{{base_url}}/pages/about-trainer" } }
+      ]
+    },
+    {
+      "name": "4. Slots, Travel Conflicts & Doorstep Locations",
       "item": [
         {
-          "name": "Get Pricing Configuration",
+          "name": "Available Coach Slots (/api/v1/slots/available)",
           "request": {
             "method": "GET",
-            "url": {
-              "raw": "{{base_url}}/api/pricing/config",
-              "host": ["{{base_url}}"],
-              "path": ["api", "pricing", "config"]
-            },
-            "description": "Returns current packages, base prices, discounts, and group multipliers."
+            "url": "{{base_url}}/api/v1/slots/available?trainer_username={{trainer_username}}&date=2026-12-15&location=My+Home+Pool"
           }
         },
         {
-          "name": "Calculate Price Quote (POST)",
+          "name": "Check Coach Travel Conflict (/api/v1/slots/check-conflict)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"package_key\": \"Custom\",\n  \"persons\": 1,\n  \"sessions_count\": 20,\n  \"custom_rate\": 750\n}"
+              "raw": "{\n  \"trainer_username\": \"{{trainer_username}}\",\n  \"date\": \"2026-12-15\",\n  \"time\": \"07:00 AM\",\n  \"location\": \"My Home Apt Pool, Kondapur\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/api/pricing/quote",
-              "host": ["{{base_url}}"],
-              "path": ["api", "pricing", "quote"]
-            },
-            "description": "Calculates real-time price quotes for standard and custom packages."
+            "url": "{{base_url}}/api/v1/slots/check-conflict"
           }
         },
         {
-          "name": "Landing Page",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{base_url}}/",
-              "host": ["{{base_url}}"],
-              "path": [""]
-            }
-          }
+          "name": "List Saved Client Pool Locations",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/locations" }
         },
         {
-          "name": "Booking Page with Preselected Coach",
+          "name": "Save Client Home / Society Pool Location",
           "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{base_url}}/booking?coach={{trainer_username}}",
-              "host": ["{{base_url}}"],
-              "path": ["booking"],
-              "query": [
-                { "key": "coach", "value": "{{trainer_username}}" }
-              ]
-            }
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Apartment Club Pool\",\n  \"address\": \"My Home Bhooja, Hitech City, Hyderabad\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/locations"
           }
         }
       ]
     },
     {
-      "name": "03. Booking Management",
+      "name": "5. Bookings & Lifecycle",
       "item": [
         {
-          "name": "Create Booking (Book Session)",
+          "name": "Create Booking (/api/v1/bookings)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" },
-              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
-            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "student", "value": "Munisekhar", "type": "text" },
-                { "key": "phone", "value": "9133851400", "type": "text" },
-                { "key": "email", "value": "parent@example.com", "type": "text" },
-                { "key": "trainer_username", "value": "{{trainer_username}}", "type": "text" },
-                { "key": "package", "value": "Monthly", "type": "text" },
-                { "key": "start_date", "value": "2026-12-01", "type": "text" },
-                { "key": "time", "value": "07:00 AM", "type": "text" },
-                { "key": "selected_days", "value": "Mon,Wed,Fri", "type": "text" },
-                { "key": "persons", "value": "1", "type": "text" },
-                { "key": "location", "value": "Gachibowli, Hyderabad", "type": "text" },
-                { "key": "skill_level", "value": "Beginner", "type": "text" },
-                { "key": "fee", "value": "6000", "type": "text" },
-                { "key": "is_ajax", "value": "true", "type": "text" }
+                { "key": "student", "value": "Munisekhar" },
+                { "key": "phone", "value": "{{guest_phone}}" },
+                { "key": "package", "value": "Single" },
+                { "key": "date", "value": "2026-12-20" },
+                { "key": "time", "value": "07:00 AM" },
+                { "key": "location", "value": "My Home Bhooja Pool, Hyderabad" },
+                { "key": "trainer_username", "value": "{{trainer_username}}" },
+                { "key": "persons", "value": "1" },
+                { "key": "is_ajax", "value": "true" }
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/book",
-              "host": ["{{base_url}}"],
-              "path": ["book"]
-            },
-            "description": "Creates a new booking session in SwimTrackPro."
+            "url": "{{base_url}}/api/v1/bookings"
           }
         },
         {
-          "name": "Confirm Payment Now",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "payment_reference", "value": "UPI_REF_12345678", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/booking/confirm_paynow/{{booking_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["booking", "confirm_paynow", "{{booking_id}}"]
-            }
-          }
+          "name": "Demo Eligibility Check",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/bookings/demo-eligibility?phone={{guest_phone}}" }
+        },
+        {
+          "name": "Confirm Pay Now",
+          "request": { "method": "POST", "url": "{{base_url}}/booking/confirm_paynow/{{booking_id}}" }
         },
         {
           "name": "Confirm Pay Later",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/booking/confirm_paylater/{{booking_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["booking", "confirm_paylater", "{{booking_id}}"]
-            }
-          }
+          "request": { "method": "POST", "url": "{{base_url}}/booking/confirm_paylater/{{booking_id}}" }
         },
         {
-          "name": "Request Booking Pause",
+          "name": "Pause Long-Term Booking",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "booking_id", "value": "{{booking_id}}", "type": "text" },
-                { "key": "reason", "value": "Traveling / Out of town", "type": "text" },
-                { "key": "start_date", "value": "2026-12-05", "type": "text" },
-                { "key": "end_date", "value": "2026-12-15", "type": "text" }
+                { "key": "booking_id", "value": "{{booking_id}}" },
+                { "key": "pause_days", "value": "7" },
+                { "key": "reason", "value": "Travel" }
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/booking/pause",
-              "host": ["{{base_url}}"],
-              "path": ["booking", "pause"]
-            }
+            "url": "{{base_url}}/booking/pause"
           }
         },
         {
-          "name": "Resume Booking",
+          "name": "Resume Paused Booking",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "booking_id", "value": "{{booking_id}}", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/booking/resume",
-              "host": ["{{base_url}}"],
-              "path": ["booking", "resume"]
-            }
+            "body": { "mode": "urlencoded", "urlencoded": [{ "key": "booking_id", "value": "{{booking_id}}" }] },
+            "url": "{{base_url}}/booking/resume"
           }
         },
         {
-          "name": "Cancel Booking",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/booking/cancel/{{booking_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["booking", "cancel", "{{booking_id}}"]
-            }
-          }
+          "name": "Cancel Draft Booking",
+          "request": { "method": "POST", "url": "{{base_url}}/booking/cancel/{{booking_id}}" }
         }
       ]
     },
     {
-      "name": "04. Super Admin Operations",
+      "name": "6. Notices, ID Card & Profile",
       "item": [
+        { "name": "Get Notices (/api/v1/notices)", "request": { "method": "GET", "url": "{{base_url}}/api/v1/notices" } },
         {
-          "name": "Update Base Pricing",
+          "name": "Post Notice (Admin/Coach)",
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"package_key\": \"Custom\",\n  \"base_price\": 750\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/pricing/update",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "pricing", "update"]
-            },
-            "description": "Updates package rate in Super Admin pricing table (requires Admin login)."
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"Doorstep coach arrival buffer is 10 mins.\"\n}" },
+            "url": "{{base_url}}/api/v1/notices"
           }
         },
         {
-          "name": "Approve Trainer",
+          "name": "Mark Notices Read",
           "request": {
             "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/admin/approve_trainer/{{trainer_username}}",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "approve_trainer", "{{trainer_username}}"]
-            }
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notice_ids\": [1]\n}" },
+            "url": "{{base_url}}/api/v1/notices/mark-read"
           }
         },
-        {
-          "name": "Reject Trainer",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/admin/reject_trainer/{{trainer_username}}",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "reject_trainer", "{{trainer_username}}"]
-            }
-          }
-        },
-        {
-          "name": "Verify Trainer Proof (ID / Qualification)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"{{trainer_username}}\",\n  \"proof_type\": \"id_proof\",\n  \"action\": \"accept\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/trainer/verify_proof",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "trainer", "verify_proof"]
-            },
-            "description": "Accepts or declines trainer's ID proof or Qualification certificate."
-          }
-        },
-        {
-          "name": "Verify Payment",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "payment_status", "value": "Paid", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/admin/verify_payment/{{booking_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "verify_payment", "{{booking_id}}"]
-            }
-          }
-        },
-        {
-          "name": "Toggle Block Trainer",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/admin/toggle_block_trainer/{{trainer_username}}",
-              "host": ["{{base_url}}"],
-              "path": ["admin", "toggle_block_trainer", "{{trainer_username}}"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "05. Trainer Operations",
-      "item": [
-        {
-          "name": "Save Available Slots",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "slots", "value": "[\"06:00 AM - 07:00 AM\",\"07:00 AM - 08:00 AM\"]", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/trainer/save_slots",
-              "host": ["{{base_url}}"],
-              "path": ["trainer", "save_slots"]
-            }
-          }
-        },
-        {
-          "name": "Update Trainer Notice",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "notice", "value": "Pool will be under weekly maintenance this Sunday.", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/update_notice",
-              "host": ["{{base_url}}"],
-              "path": ["update_notice"]
-            }
-          }
-        },
-        {
-          "name": "Update Trainer Payment Details (UPI)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
-            ],
-            "body": {
-              "mode": "urlencoded",
-              "urlencoded": [
-                { "key": "upi_id", "value": "coach@upi", "type": "text" },
-                { "key": "account_holder_name", "value": "Coach Name", "type": "text" }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/update_trainer_payment_details",
-              "host": ["{{base_url}}"],
-              "path": ["update_trainer_payment_details"]
-            }
-          }
-        },
-        {
-          "name": "Skip Session",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/skip_session/{{booking_id}}/2026-12-05",
-              "host": ["{{base_url}}"],
-              "path": ["skip_session", "{{booking_id}}", "2026-12-05"]
-            }
-          }
-        },
-        {
-          "name": "Undo Skip Session",
-          "request": {
-            "method": "POST",
-            "url": {
-              "raw": "{{base_url}}/undo_skip_session/{{booking_id}}/2026-12-05",
-              "host": ["{{base_url}}"],
-              "path": ["undo_skip_session", "{{booking_id}}", "2026-12-05"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "06. Notices & System APIs",
-      "item": [
-        {
-          "name": "Get My ID Card",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{base_url}}/api/my_id_card",
-              "host": ["{{base_url}}"],
-              "path": ["api", "my_id_card"]
-            }
-          }
-        },
-        {
-          "name": "Create System Notice",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Scheduled Maintenance\",\n  \"message\": \"System maintenance at midnight.\",\n  \"target_role\": \"all\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/notices",
-              "host": ["{{base_url}}"],
-              "path": ["api", "notices"]
-            }
-          }
-        },
-        {
-          "name": "Mark Notices as Read",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"notice_ids\": [1, 2]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/notices/mark-read",
-              "host": ["{{base_url}}"],
-              "path": ["api", "notices", "mark-read"]
-            }
-          }
-        },
-        {
-          "name": "Toggle Favorite Coach",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"trainer_username\": \"{{trainer_username}}\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/toggle_favorite_coach",
-              "host": ["{{base_url}}"],
-              "path": ["api", "toggle_favorite_coach"]
-            }
-          }
-        }
+        { "name": "Digital ID Card Data", "request": { "method": "GET", "url": "{{base_url}}/api/my_id_card" } },
+        { "name": "Verify Public ID Credential", "request": { "method": "GET", "url": "{{base_url}}/verify_id/STPS0001" } }
       ]
     }
   ]

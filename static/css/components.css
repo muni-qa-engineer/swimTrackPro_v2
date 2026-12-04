@@ -1,0 +1,85 @@
+/* Shared Reusable UI Components across SwimTrackPro */
+.stp-doorstep-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--stp-accent-soft);
+  border: 1px solid var(--stp-border-accent);
+  color: #67e8f9;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.stp-location-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.stp-location-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--stp-border-subtle);
+  color: var(--stp-text-primary);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.stp-location-pill:hover,
+.stp-location-pill.active {
+  background: var(--stp-accent-soft);
+  border-color: var(--stp-accent);
+  color: #67e8f9;
+}
+
+.stp-empty-state {
+  text-align: center;
+  padding: 2.25rem 1.25rem;
+  border-radius: var(--stp-radius-md);
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px dashed var(--stp-border-subtle);
+  color: var(--stp-text-muted);
+}
+
+.stp-toast-stack {
+  position: fixed;
+  top: 1.1rem;
+  right: 1.1rem;
+  z-index: 999999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-width: 360px;
+}
+
+.stp-toast {
+  padding: 0.8rem 1rem;
+  border-radius: var(--stp-radius-md);
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid var(--stp-border-subtle);
+  color: #ffffff;
+  font-size: 0.88rem;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  animation: stpToastIn 0.2s ease;
+}
+
+.stp-toast.success { border-color: rgba(16, 185, 129, 0.5); }
+.stp-toast.warning { border-color: rgba(245, 158, 11, 0.5); }
+.stp-toast.danger { border-color: rgba(239, 68, 68, 0.5); }
+
+@keyframes stpToastIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

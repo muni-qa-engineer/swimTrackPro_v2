@@ -221,7 +221,10 @@
                 <div class="form-group mb-4" style="position: relative;">
                     <label class="form-label">Pool Location <span class="text-danger">*</span></label>
                     <div style="display: flex; gap: 0.5rem;">
-                        <input type="text" name="location" id="locationInput" class="form-control" placeholder="e.g. My Home, Gachibowli" autocomplete="off" required style="flex: 1;">
+                        {% from 'components/_macros.html' import doorstep_badge, saved_location_pills %}
+                        <div class="mb-2">{{ doorstep_badge() }}</div>
+                        <input type="text" name="location" id="locationInput" class="form-control" placeholder="e.g. My Home Apartment / Society Pool, Gachibowli" autocomplete="off" required style="flex: 1;">
+                        {{ saved_location_pills(saved_locations|default([]), '#locationInput') }}
                         <button type="button" id="locateBtn" class="btn btn-outline" style="border-radius: var(--radius-sm); border-color: rgba(255,255,255,0.1); color: var(--color-primary); font-size: 0.85rem; font-weight: 600; padding: 0.6rem 1rem; white-space: nowrap; display: flex; align-items: center; gap: 0.35rem;" title="Detect Current Location">
                             <i class="fa-solid fa-location-crosshairs"></i> <span>Detect</span>
                         </button>
@@ -387,7 +390,7 @@
 
 <script>
     window.bookingsData = {{ bookings|tojson|safe }};
-    window.allBookingsData = {{ all_bookings|tojson|safe }};
+    window.allBookingsData = [];
 </script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

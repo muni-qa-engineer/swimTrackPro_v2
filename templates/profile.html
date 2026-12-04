@@ -651,7 +651,8 @@
                                        list="statePoolDatalist" 
                                        class="form-control" 
                                        placeholder="Type pool name or select from state suggestions..." 
-                                       value="{{ swimmer.preferred_location or 'Gachibowli Stadium Pool' }}">
+                                       placeholder="e.g. My Home / Apartment / Society Pool"
+                                       value="{{ swimmer.preferred_location or '' }}">
                                 <button class="btn btn-outline-info" type="button" onclick="locatePoolOnMaps()" title="Locate on Google Maps">
                                     <i class="fa-solid fa-magnifying-glass-location"></i>
                                 </button>
