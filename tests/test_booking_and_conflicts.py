@@ -170,3 +170,15 @@ def test_booking_resolves_case_insensitive_trainer_fk(client, cleanup_phones):
             trainer_username="nonexistent_coach_xyz",
         )
         assert bad.status_code == 400
+
+    # Assigned trainer can delete their own unstarted booking cleanly without Unauthorized action
+    with client.session_transaction() as sess:
+        sess["user_name"] = "Munisekhar Coach"
+        sess["role"] = "trainer"
+        sess["trainer_username"] = SAMPLE_COACH_USERNAME
+
+    with patch("swimtrackpro.routes.deletions.send_booking_deleted_email"), \
+         patch("swimtrackpro.routes.deletions.send_booking_deleted_alert"):
+        trainer_del = client.post(f"/delete/{bid}", headers={"X-Requested-With": "XMLHttpRequest"})
+        assert trainer_del.status_code == 200
+        assert trainer_del.get_json()["success"] is True

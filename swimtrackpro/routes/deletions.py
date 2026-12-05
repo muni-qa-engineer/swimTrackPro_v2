@@ -79,13 +79,14 @@ def delete_booking(booking_id):
 
     role = session.get("role", "guest")
     if role == "trainer":
-        return _fail("Unauthorized action", status=403)
-    if role == "guest":
+        if not _is_coach_authorized_for_booking(booking):
+            return _fail("Unauthorized action", status=403)
+    elif role == "guest":
         phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
         if phone and clean_phone(booking.get("owner_phone")) != phone:
             return _fail("Unauthorized action", status=403)
 
-    if role != "admin":
+    if role not in ("admin", "trainer"):
         ist_today = datetime.now(_IST).strftime("%Y-%m-%d")
         ps = (booking.get("payment_status") or "").lower()
         ls = (booking.get("lifecycle_status") or "").lower()
