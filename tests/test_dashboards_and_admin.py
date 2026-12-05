@@ -375,19 +375,30 @@ def test_edit_booking_updates_payment_status_paid_and_unpaid(client, cleanup_pho
     edit_html = client.get(f"/edit/{bid}").get_data(as_text=True)
     assert '<option value="Not Paid" selected>Unpaid</option>' in edit_html
 
-    # Flip booking-level Payment Status back from Unpaid -> Paid
+    # Coach dashboard Approvals Needed must immediately include the booking updated to Unpaid
+    from services.dashboard_service import get_trainer_dashboard_data
+    trainer_ctx = get_trainer_dashboard_data(SAMPLE_COACH_USERNAME)
+    assert any(str(p["id"]) == bid for p in trainer_ctx["pending_payments"])
+    dash_html = client.get("/").get_data(as_text=True)
+    assert "Approvals Needed" in dash_html
+    assert "editpay swimmer" in dash_html.lower()
+    assert "Payment Pending" in dash_html
+    assert "Mark Paid" in dash_html
+
+    # Flip booking-level Payment Status back from Unpaid -> Paid (and update date/multi-day list)
+    new_date = (ist_now + timedelta(days=12)).strftime("%Y-%m-%d")
     res_paid = client.post(
         f"/update/{bid}",
         data={
             "student": "EditPay Swimmer",
-            "start_date": future_date,
-            "end_date": future_date,
-            "package": "Single",
-            "selected_days": day_abbr,
+            "date": new_date,
+            "end_date": new_date,
+            "package": "Monthly",
+            "selected_days": ["Monday", "Wednesday"],
             "location": "Edit Pool, Hyderabad",
             "time": "05:00 PM",
             "persons": "1",
-            "fee": "750",
+            "fee": "5000",
             "payment_status": "Paid",
             "trainer_username": SAMPLE_COACH_USERNAME,
         },
@@ -397,3 +408,6 @@ def test_edit_booking_updates_payment_status_paid_and_unpaid(client, cleanup_pho
     b_paid = booking_repo.get_booking_by_id(bid)
     assert b_paid["payment_status"] == "paid"
     assert b_paid["status"] == "Paid"
+    assert b_paid["start_date"] == new_date
+    assert b_paid["selected_days"] == "Monday,Wednesday"
+    assert not any(str(p["id"]) == bid for p in get_trainer_dashboard_data(SAMPLE_COACH_USERNAME)["pending_payments"])

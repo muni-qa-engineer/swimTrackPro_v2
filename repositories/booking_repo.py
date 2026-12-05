@@ -74,13 +74,15 @@ def _legacy_status_label(payment_status, lifecycle_status=None):
 
 def _legacy_payment_request(payment_status):
     ps = (payment_status or "").lower()
+    if ps == "unconfirmed" or not ps:
+        return "unconfirmed"
     if ps == "paid":
         return "paid"
     if ps == "pending_verification":
         return "Paid"
     if ps == "pay_later":
         return "pay_later"
-    return "unconfirmed"
+    return "Not Paid"
 
 
 def _hydrate_rows(cur, raw_rows):

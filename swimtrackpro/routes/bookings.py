@@ -378,10 +378,13 @@ def update_booking(booking_id):
             return redirect(url_for("my_bookings_page"))
 
     student = (request.form.get("student") or booking.get("student") or "").strip()
-    start_date = (request.form.get("start_date") or booking.get("start_date") or "").strip()
-    end_date = (request.form.get("end_date") or booking.get("end_date") or start_date).strip()
+    start_date = (request.form.get("date") or request.form.get("start_date") or booking.get("start_date") or "").strip()
     package = (request.form.get("package") or booking.get("package") or "Single").strip()
-    selected_days = (request.form.get("selected_days") or booking.get("selected_days") or "").strip()
+    end_date = (request.form.get("end_date") or booking.get("end_date") or start_date).strip()
+    if package in ("Single", "Demo"):
+        end_date = start_date
+    days_list = [d.strip() for d in request.form.getlist("selected_days") if d.strip()]
+    selected_days = ",".join(days_list) if days_list else (booking.get("selected_days") or "").strip()
     location = (request.form.get("location") or booking.get("location") or "").strip()
     time_str = (request.form.get("time") or booking.get("time") or "").strip()
     persons = int(request.form.get("persons") or booking.get("persons") or 1)

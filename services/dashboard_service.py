@@ -96,7 +96,11 @@ def get_admin_dashboard_data(current_user, data=None):
     days_of_week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     day_counts = {d: 0 for d in days_of_week}
 
-    bookings_data = [b for b in data.get('bookings', []) if b.get('payment_request') != 'unconfirmed']
+    bookings_data = [
+        b for b in data.get('bookings', [])
+        if (b.get('payment_status') or '').lower() != 'unconfirmed'
+        and b.get('payment_request') != 'unconfirmed'
+    ]
     for b in bookings_data:
         if today_str in b.get('calendar_dates', []):
             today_sessions.append({
@@ -296,13 +300,20 @@ def _parse_date_tokens(val):
     return {str(d).strip() for d in val if str(d).strip()}
 
 
+def _is_confirmed_booking(b):
+    ps = (b.get('payment_status') or '').lower()
+    if ps:
+        return ps != 'unconfirmed'
+    return b.get('payment_request') != 'unconfirmed'
+
+
 def get_trainer_dashboard_data(trainer_username, data=None):
     """Fetch and process data specifically for the Trainer dashboard."""
     if data is None:
         from repositories import booking_repo
         user_bookings = [
             b for b in booking_repo.list_bookings_for_trainer(trainer_username)
-            if b.get('payment_request') != 'unconfirmed'
+            if _is_confirmed_booking(b)
         ]
         data = {'bookings': user_bookings, 'students': []}
     trainer_user_lower = (trainer_username or 'asdf').strip().lower()
@@ -310,7 +321,7 @@ def get_trainer_dashboard_data(trainer_username, data=None):
     user_bookings = [
         b for b in data.get('bookings', [])
         if (b.get('trainer_username') or 'asdf').strip().lower() == trainer_user_lower
-        and b.get('payment_request') != 'unconfirmed'
+        and _is_confirmed_booking(b)
     ]
     
     assigned_student_keys = set(
@@ -501,7 +512,7 @@ def get_guest_dashboard_data(current_user, current_phone, data=None):
     else:
         user_bookings = [
             b for b in data.get('bookings', [])
-            if b.get('payment_request') != 'unconfirmed'
+            if _is_confirmed_booking(b)
             and clean_phone(b.get('owner_phone')) == current_phone_clean
         ]
         user_students = [
