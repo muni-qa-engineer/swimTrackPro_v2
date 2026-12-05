@@ -27,17 +27,23 @@ def update_payment_status(booking_id):
         return redirect(url_for("index"))
 
     role = session.get("role", "guest")
+    proof_url = ""
+    proof_file = request.files.get("payment_proof") or request.files.get("payment_screenshot")
+    if proof_file and proof_file.filename:
+        proof_url = upload_image(proof_file, folder="swimtrackpro/payments/proofs") or ""
 
     with db_cursor(commit=True) as cur:
+        cur.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_proof_url TEXT DEFAULT ''")
         if role in ("trainer", "admin"):
             cur.execute(
                 """
                 UPDATE bookings
                 SET payment_status = %s,
+                    payment_proof_url = CASE WHEN %s <> '' THEN %s ELSE payment_proof_url END,
                     last_status_change = CURRENT_TIMESTAMP
                 WHERE id = %s
                 """,
-                (canonical, booking_id),
+                (canonical, proof_url, proof_url, booking_id),
             )
         else:
             # Guests requesting "Paid" always move to pending_verification until coach/admin verifies
@@ -51,10 +57,11 @@ def update_payment_status(booking_id):
                 """
                 UPDATE bookings
                 SET payment_status = %s,
+                    payment_proof_url = CASE WHEN %s <> '' THEN %s ELSE payment_proof_url END,
                     last_status_change = CURRENT_TIMESTAMP
                 WHERE id = %s AND account_id = %s
                 """,
-                (guest_target, booking_id, acc["id"]),
+                (guest_target, proof_url, proof_url, booking_id, acc["id"]),
             )
 
     flash("Payment status updated successfully")

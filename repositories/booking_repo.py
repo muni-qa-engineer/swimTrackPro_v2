@@ -24,6 +24,7 @@ SELECT
     b.pause_requested_on, b.pause_requested_by, b.pause_approved_by, b.pause_approved_on,
     b.pause_rejected_by, b.pause_rejected_on, b.rejection_reason, b.resume_type,
     b.original_end_date, b.last_status_change, b.created_at,
+    COALESCE(b.payment_proof_url, '') AS payment_proof_url,
     a.phone AS owner_phone, a.owner_name, a.email AS owner_email, a.id_number AS owner_id_number,
     s.student_name, s.skill_level,
     COALESCE(t.name, b.trainer_username, 'Coach') AS trainer_name
@@ -35,6 +36,21 @@ LEFT JOIN trainers t ON LOWER(t.username) = LOWER(b.trainer_username)
 
 _AUTO_RESUME_LOCK = threading.Lock()
 _LAST_AUTO_RESUME_TS = 0.0
+_PROOF_COL_CHECKED = False
+
+
+def _ensure_payment_proof_column():
+    global _PROOF_COL_CHECKED
+    if _PROOF_COL_CHECKED:
+        return
+    try:
+        conn = get_db()
+        with conn.cursor() as cur:
+            cur.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_proof_url TEXT DEFAULT ''")
+            conn.commit()
+        _PROOF_COL_CHECKED = True
+    except Exception:
+        pass
 
 
 def _fmt_date(val):
@@ -253,6 +269,7 @@ def _hydrate_rows(cur, raw_rows):
             "original_end_date": _fmt_date(r.get("original_end_date")),
             "is_force_completed": bool(r.get("is_force_completed")),
             "force_completed_classes": r.get("force_completed_classes"),
+            "payment_proof_url": r.get("payment_proof_url") or "",
         })
 
     return sort_bookings_latest_active_first(enriched)
@@ -280,6 +297,7 @@ def sort_bookings_latest_active_first(bookings):
 
 
 def get_booking_by_id(booking_id):
+    _ensure_payment_proof_column()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(_BASE_JOIN_SQL + " WHERE b.id = %s OR b.booking_code = %s LIMIT 1", (str(booking_id), str(booking_id)))
@@ -289,6 +307,7 @@ def get_booking_by_id(booking_id):
 
 
 def list_bookings_for_guest(account_id=None, phone=None):
+    _ensure_payment_proof_column()
     conn = get_db()
     with conn.cursor() as cur:
         if account_id:
@@ -306,6 +325,7 @@ def list_bookings_for_guest(account_id=None, phone=None):
 
 
 def list_bookings_for_trainer(trainer_username):
+    _ensure_payment_proof_column()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(
@@ -316,6 +336,7 @@ def list_bookings_for_trainer(trainer_username):
 
 
 def list_bookings_for_admin():
+    _ensure_payment_proof_column()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(

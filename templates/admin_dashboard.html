@@ -5,7 +5,7 @@
 {% block body_class %}dashboard-body{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261205_crm">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261205_crm3">
 <style>
     /* Admin specific dashboard adjustments */
     .dashboard-container {
@@ -38,7 +38,7 @@
         color: var(--color-text-secondary) !important;
         font-weight: 600;
         text-transform: uppercase;
-        font-size: 0.8rem;
+        font-size: 0.92rem;
         letter-spacing: 0.05em;
     }
     
@@ -46,6 +46,7 @@
         border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
         padding: 1.2rem 0.75rem !important;
         color: var(--color-text-secondary);
+        font-size: 0.98rem;
     }
     
     .table tbody tr:hover td {
@@ -231,13 +232,18 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 {% set crm = admin_crm if admin_crm is defined else {} %}
-<div class="dashboard-container w-100">
+<div class="dashboard-container w-100" id="adminDashboardContainer">
 
-    <!-- Desktop Left Sidebar (Visible on Desktop >= 992px only; mobile uses bottom nav + horizontal tabs) -->
+    <!-- Desktop Left Sidebar (Visible on Desktop >= 992px only; toggleable Hide/Show) -->
     <aside class="admin-crm-sidebar" aria-label="Admin Sidebar Navigation">
         <div class="admin-crm-brand">
-            <div class="text-white fw-bold" style="font-size: 1rem; letter-spacing: -0.01em;">Admin Console</div>
-            <div class="text-muted" style="font-size: 0.74rem;">SwimTrackPro Operations</div>
+            <div>
+                <div class="text-white fw-bold" style="font-size: 1.12rem; letter-spacing: -0.01em;">Admin Console</div>
+                <div class="text-muted" style="font-size: 0.86rem;">SwimTrackPro Ops</div>
+            </div>
+            <button type="button" id="adminSidebarHideBtn" class="admin-sidebar-toggle-btn" onclick="toggleAdminSidebar(true)" title="Hide Side Pane">
+                <i class="fa-solid fa-angles-left"></i>
+            </button>
         </div>
 
         <div class="admin-crm-group-label"><i class="fa-solid fa-chart-line"></i> Overview</div>
@@ -296,7 +302,7 @@
 
         <div class="admin-crm-footer">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-white fw-semibold" style="font-size: 0.78rem;">Full Bookings Report</span>
+                <span class="text-white fw-semibold" style="font-size: 0.88rem;">Full Bookings Report</span>
                 <span class="admin-crm-badge hot">CSV</span>
             </div>
             <button type="button" class="admin-crm-download-btn" onclick="downloadAdminBookingsCsv()">
@@ -353,7 +359,12 @@
         
         <!-- Header -->
         <div class="flex justify-between items-center mb-6" style="flex-wrap: wrap; gap: 1rem;">
-            <h2 class="font-display text-primary" style="font-size: 2rem; margin: 0;" id="pageTitle">Dashboard</h2>
+            <div class="d-flex align-items-center gap-3">
+                <button type="button" id="adminSidebarShowBtn" class="btn btn-outline-info btn-sm d-none align-items-center gap-2" onclick="toggleAdminSidebar(false)" title="Show Side Pane">
+                    <i class="fa-solid fa-bars"></i><span>Menu</span>
+                </button>
+                <h2 class="font-display text-primary" style="font-size: 2.125rem; margin: 0;" id="pageTitle">Dashboard</h2>
+            </div>
         </div>
 
         <!-- Content Sections Container -->
@@ -943,31 +954,52 @@
                                 <tr>
                                     <th>Swimmer</th>
                                     <th>Package Detail</th>
-                                    <th>Verification Code</th>
+                                    <th>Payment Proof</th>
                                     <th>Amount</th>
                                     <th>Payment Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for booking in bookings %}
+                                {% set ps = (booking.payment_status or booking.status or '')|lower %}
                                 <tr>
                                     <td>
                                         <div style="font-weight: 700; color: white;">{{ booking.student|title }}</div>
-                                        <div class="text-muted" style="font-size: 0.8rem;"><i class="fa-solid fa-phone"></i> {{ booking.owner_phone }}</div>
+                                        <div class="text-muted" style="font-size: 0.9rem;"><i class="fa-solid fa-phone"></i> {{ booking.owner_phone }}</div>
                                     </td>
                                     <td>{{ booking.package|title }} ({{ booking.start_date }} to {{ booking.end_date }})</td>
-                                    <td><code class="text-accent">{{ booking.payment_request or '--' }}</code></td>
+                                    <td>
+                                        {% if booking.payment_proof_url %}
+                                            <button type="button" class="btn btn-sm btn-outline-info" onclick="openPaymentProofModal('{{ booking.payment_proof_url|e }}', '{{ booking.student|title|e }}', '{{ booking.fee }}', '{{ booking.id }}', '{{ ps }}')">
+                                                <i class="fa-solid fa-receipt me-1"></i> View Proof
+                                            </button>
+                                        {% elif ps == 'pending_verification' or ps == 'pending verification' %}
+                                            <span class="text-warning small"><i class="fa-solid fa-clock me-1"></i> Online Payment • Awaiting Screenshot</span>
+                                        {% elif ps == 'pay_later' or ps == 'pay later' %}
+                                            <span class="text-muted small"><i class="fa-solid fa-hand-holding-dollar me-1"></i> Pay at Pool (Cash / UPI)</span>
+                                        {% elif ps == 'paid' %}
+                                            <span class="text-success small"><i class="fa-solid fa-circle-check me-1"></i> Confirmed</span>
+                                        {% else %}
+                                            <span class="text-muted small">--</span>
+                                        {% endif %}
+                                    </td>
                                     <td>₹{{ booking.fee }}</td>
                                     <td>
-                                        {% if booking.status|lower == 'paid' %}
+                                        {% if ps == 'paid' %}
                                             <span class="badge badge-success">Verified Paid</span>
-                                        {% elif booking.status|lower == 'pending verification' %}
-                                            <!-- Verification form -->
-                                            <form action="/admin/verify_payment/{{ booking.id }}" method="post" style="display: inline-block;">
-                                                <button type="submit" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">
-                                                    <i class="fa-solid fa-circle-check"></i> Verify
-                                                </button>
-                                            </form>
+                                        {% elif ps in ['pending_verification', 'pending verification', 'pay_later', 'pay later'] %}
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                {% if ps in ['pay_later', 'pay later'] %}
+                                                <span class="badge badge-warning">Pay Later</span>
+                                                {% else %}
+                                                <span class="badge badge-info">Pending Check</span>
+                                                {% endif %}
+                                                <form action="/admin/verify_payment/{{ booking.id }}" method="post" style="display: inline-block;">
+                                                    <button type="submit" class="btn btn-primary" style="padding: 0.25rem 0.65rem; font-size: 0.85rem;">
+                                                        <i class="fa-solid fa-circle-check me-1"></i> Verify Paid
+                                                    </button>
+                                                </form>
+                                            </div>
                                         {% else %}
                                             <span class="badge badge-danger">Unpaid</span>
                                         {% endif %}
@@ -2293,6 +2325,30 @@
     </div>
 </div>
 
+<!-- Payment Proof Screenshot Modal -->
+<div class="modal fade" id="paymentProofPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="proofModalTitle"><i class="fa-solid fa-receipt text-info me-2"></i>Payment Proof</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="proofModalImage" src="" alt="Uploaded Payment Proof" style="max-width: 100%; max-height: 65vh; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12);">
+            </div>
+            <div class="modal-footer justify-content-between">
+                <span class="text-muted small" id="proofModalMeta"></span>
+                <div class="d-flex gap-2">
+                    <form id="proofModalVerifyForm" action="" method="post" class="d-none">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-circle-check me-1"></i> Verify Payment</button>
+                    </form>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% set active_page = 'home' %}
 {% include 'components/mobile_bottom_nav.html' %}
 
@@ -2377,6 +2433,46 @@
             console.warn('Session storage error:', e);
         }
     }
+
+    function toggleAdminSidebar(collapse) {
+        const container = document.getElementById('adminDashboardContainer');
+        if (!container) return;
+        const shouldCollapse = typeof collapse === 'boolean' ? collapse : !container.classList.contains('sidebar-collapsed');
+        container.classList.toggle('sidebar-collapsed', shouldCollapse);
+        try {
+            localStorage.setItem('adminSidebarCollapsed', shouldCollapse ? 'true' : 'false');
+        } catch (e) {}
+    }
+
+    function openPaymentProofModal(imgUrl, studentName, fee, bookingId, ps) {
+        const modalEl = document.getElementById('paymentProofPreviewModal');
+        const imgEl = document.getElementById('proofModalImage');
+        const titleEl = document.getElementById('proofModalTitle');
+        const metaEl = document.getElementById('proofModalMeta');
+        const verifyForm = document.getElementById('proofModalVerifyForm');
+        if (imgEl) imgEl.src = imgUrl;
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-receipt text-info me-2"></i>Payment Proof — ${studentName}`;
+        if (metaEl) metaEl.textContent = `Amount: ₹${fee}`;
+        if (verifyForm) {
+            if (ps !== 'paid' && bookingId) {
+                verifyForm.action = '/admin/verify_payment/' + encodeURIComponent(bookingId);
+                verifyForm.classList.remove('d-none');
+            } else {
+                verifyForm.classList.add('d-none');
+            }
+        }
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            new bootstrap.Modal(modalEl).show();
+        }
+    }
+
+    (function restoreAdminSidebarState() {
+        try {
+            if (localStorage.getItem('adminSidebarCollapsed') === 'true') {
+                document.getElementById('adminDashboardContainer')?.classList.add('sidebar-collapsed');
+            }
+        } catch (e) {}
+    })();
 
     function downloadAdminBookingsCsv() {
         const rows = {{ bookings|tojson }};

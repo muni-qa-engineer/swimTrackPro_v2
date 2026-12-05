@@ -28,6 +28,9 @@ def test_all_role_dashboards_and_secondary_views(client):
     login.login_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
     admin_html = client.get("/").get_data(as_text=True)
     assert "admin-crm-sidebar" in admin_html
+    assert "adminSidebarHideBtn" in admin_html
+    assert "adminSidebarShowBtn" in admin_html
+    assert "Payment Proof" in admin_html
     assert "bookingsByPackageChart" in admin_html
     assert "paymentSplitChart" in admin_html
     assert "weekdayBarChart" in admin_html

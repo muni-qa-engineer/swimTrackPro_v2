@@ -244,6 +244,7 @@ def create_schema_and_tables(cursor, target_schema):
         rejection_reason TEXT,
         resume_type VARCHAR(30),
         original_end_date DATE,
+        payment_proof_url TEXT DEFAULT '',
         last_status_change TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
