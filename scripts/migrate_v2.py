@@ -896,6 +896,22 @@ def backfill_from_public(cursor, target_schema):
                 (acc_id, tr[0], cr_at),
             )
 
+    cursor.execute("SELECT trainer_username, guest_phone, rating, comment, created_at FROM public.coach_feedback")
+    for t_u, g_phone, rating_val, comment_val, cr_at in cursor.fetchall():
+        clean_p = _clean_phone(g_phone)
+        acc_id = phone_to_acc.get(clean_p) if clean_p else None
+        cursor.execute("SELECT username FROM trainers WHERE LOWER(username) = LOWER(%s)", (t_u or "",))
+        tr = cursor.fetchone()
+        if tr and acc_id:
+            cursor.execute(
+                """
+                INSERT INTO coach_feedback (trainer_username, account_id, rating, comment, created_at)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (trainer_username, account_id) DO NOTHING
+                """,
+                (tr[0], acc_id, int(rating_val or 5), comment_val or "", cr_at),
+            )
+
     cursor.execute("SELECT id, image_url, created_at FROM public.homepage_carousel")
     for row in cursor.fetchall():
         if not _is_poison(row[1]):

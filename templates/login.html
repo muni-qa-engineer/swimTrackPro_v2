@@ -2572,14 +2572,14 @@ document.addEventListener('DOMContentLoaded', initGallery);
     });
 </script>
 
-{% if recent_reviews %}
-<div class="reviews-section py-5" style="background: rgba(10, 10, 10, 0.4); border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05);">
+<div id="reviews" class="reviews-section py-5" style="background: rgba(10, 10, 10, 0.4); border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05);">
     <div class="container overflow-hidden">
         <div class="text-center mb-5">
             <h2 class="font-display text-white" style="font-weight: 800; font-size: 2.2rem; margin-bottom: 0.5rem;">What Our Swimmers Say</h2>
             <p class="text-muted">Real experiences from our SwimTrackPro community.</p>
         </div>
         
+        {% if recent_reviews %}
         <div style="position: relative; width: 100%;">
             <div class="d-flex overflow-auto pb-4 gap-4 pe-4" style="scroll-snap-type: x mandatory; scrollbar-width: none; -ms-overflow-style: none;">
                 <style>
@@ -2601,9 +2601,23 @@ document.addEventListener('DOMContentLoaded', initGallery);
                 {% endfor %}
             </div>
         </div>
+        {% else %}
+        <div class="glass-panel p-4 text-center mx-auto" style="max-width: 640px;">
+            <div class="mb-2" style="color: #f59e0b; font-size: 1.1rem;">
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+            </div>
+            <h5 class="text-white font-display mb-2">Verified Swimmer Reviews</h5>
+            <p class="text-muted small mb-0" style="line-height: 1.6;">
+                Reviews submitted by swimmers after completing sessions with their coach appear here.
+            </p>
+        </div>
+        {% endif %}
     </div>
 </div>
-{% endif %}
 <!-- Modal login overlay -->
 <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">

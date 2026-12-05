@@ -105,24 +105,46 @@ def get_recent_reviews(limit=12):
             cur.execute(
                 """
                 SELECT COALESCE(NULLIF(TRIM(a.owner_name), ''), 'Swimmer') AS guest_name,
-                       cf.rating, cf.comment, t.name, cf.created_at
+                       cf.rating, cf.comment,
+                       COALESCE(NULLIF(TRIM(t.name), ''), cf.trainer_username, 'Coach') AS coach_name,
+                       cf.created_at
                 FROM coach_feedback cf
                 LEFT JOIN accounts a ON a.id = cf.account_id
-                JOIN trainers t ON LOWER(t.username) = LOWER(cf.trainer_username)
+                LEFT JOIN trainers t ON LOWER(t.username) = LOWER(cf.trainer_username)
                 ORDER BY cf.created_at DESC
                 LIMIT %s
                 """,
                 (limit,),
             )
+            rows = cur.fetchall()
+            if not rows:
+                try:
+                    cur.execute(
+                        """
+                        SELECT COALESCE(NULLIF(TRIM(c.guest_name), ''), 'Swimmer') AS guest_name,
+                               c.rating, c.comment,
+                               COALESCE(NULLIF(TRIM(t.name), ''), c.trainer_username, 'Coach') AS coach_name,
+                               c.created_at
+                        FROM public.coach_feedback c
+                        LEFT JOIN trainers t ON LOWER(t.username) = LOWER(c.trainer_username)
+                        ORDER BY c.created_at DESC
+                        LIMIT %s
+                        """,
+                        (limit,),
+                    )
+                    rows = cur.fetchall()
+                except Exception:
+                    conn.rollback()
+                    rows = []
             return [
                 {
-                    "guest_name": r[0],
+                    "guest_name": (r[0] or "Swimmer").strip().split(" ")[0],
                     "rating": r[1],
-                    "comment": r[2] or "",
+                    "comment": (r[2] or "").strip() or "Great coaching experience at SwimTrackPro!",
                     "coach_name": r[3],
                     "created_at": r[4],
                 }
-                for r in cur.fetchall()
+                for r in rows
             ]
 
     return get_cached("reviews:recent", 60, _load)

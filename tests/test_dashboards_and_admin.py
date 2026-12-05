@@ -446,3 +446,37 @@ def test_edit_booking_updates_payment_status_paid_and_unpaid(client, cleanup_pho
     assert 'id="tuesday" checked' in edit_custom_html
     assert 'id="wednesday" checked' in edit_custom_html
     assert 'value="4500"' in edit_custom_html
+
+
+def test_landing_page_always_renders_swimmers_reviews_section(client, cleanup_phones):
+    from core.cache import invalidate_cache
+    from core.db import db_cursor
+
+    # 1. Even with 0 written reviews, "What Our Swimmers Say" section stays visible
+    invalidate_cache("reviews:")
+    landing_empty = client.get("/").get_data(as_text=True)
+    assert "What Our Swimmers Say" in landing_empty
+
+    # 2. When a coach_feedback review exists, it renders inside "What Our Swimmers Say"
+    test_phone = "9990005544"
+    cleanup_phones.append(test_phone)
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO accounts (phone, owner_name, id_number) VALUES (%s, %s, %s) RETURNING id",
+            (test_phone, "Reviewer Arjun", "STP_TEST_RV"),
+        )
+        acc_id = cur.fetchone()[0]
+        cur.execute(
+            """
+            INSERT INTO coach_feedback (trainer_username, account_id, rating, comment)
+            VALUES (%s, %s, 5, 'Amazing doorstep swim coaching experience!')
+            ON CONFLICT (trainer_username, account_id) DO UPDATE SET comment = EXCLUDED.comment
+            """,
+            (SAMPLE_COACH_USERNAME, acc_id),
+        )
+
+    invalidate_cache("reviews:")
+    landing_with_review = client.get("/").get_data(as_text=True)
+    assert "What Our Swimmers Say" in landing_with_review
+    assert "Amazing doorstep swim coaching experience!" in landing_with_review
+    assert "Reviewer" in landing_with_review
