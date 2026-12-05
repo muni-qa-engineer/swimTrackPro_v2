@@ -5,7 +5,7 @@
 {% block body_class %}dashboard-body{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261205_crm">
 <style>
     /* Admin specific dashboard adjustments */
     .dashboard-container {
@@ -230,8 +230,82 @@
 <!-- Include Chart.js via CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+{% set crm = admin_crm if admin_crm is defined else {} %}
 <div class="dashboard-container w-100">
-    
+
+    <!-- Desktop Left Sidebar (Visible on Desktop >= 992px only; mobile uses bottom nav + horizontal tabs) -->
+    <aside class="admin-crm-sidebar" aria-label="Admin Sidebar Navigation">
+        <div class="admin-crm-brand">
+            <div class="text-white fw-bold" style="font-size: 1rem; letter-spacing: -0.01em;">Admin Console</div>
+            <div class="text-muted" style="font-size: 0.74rem;">SwimTrackPro Operations</div>
+        </div>
+
+        <div class="admin-crm-group-label"><i class="fa-solid fa-chart-line"></i> Overview</div>
+        <button type="button" class="admin-crm-link active" data-section="dashboard" aria-current="page" onclick="switchSection('dashboard', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="sessions" onclick="switchSection('sessions', this)">
+            <span class="admin-crm-link-inner"><i class="fa-regular fa-calendar-check"></i><span>Sessions</span></span>
+            <span class="admin-crm-badge">{{ today_sessions|length }}</span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="reports" onclick="switchSection('reports', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-clock-rotate-left"></i><span>Reports &amp; Logs</span></span>
+        </button>
+
+        <div class="admin-crm-group-label"><i class="fa-solid fa-layer-group"></i> Management</div>
+        <button type="button" class="admin-crm-link" data-section="bookings" onclick="switchSection('bookings', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-calendar-days"></i><span>Bookings</span></span>
+            <span class="admin-crm-badge">{{ bookings|length }}</span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="students" onclick="switchSection('students', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-users"></i><span>Students</span></span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="coaches" onclick="switchSection('coaches', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-user-tie"></i><span>Coaches</span></span>
+            {% if crm.get('pending_coach_approvals', 0) > 0 %}
+            <span class="admin-crm-badge hot">{{ crm.pending_coach_approvals }}</span>
+            {% endif %}
+        </button>
+        <button type="button" class="admin-crm-link" data-section="payments" onclick="switchSection('payments', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-indian-rupee-sign"></i><span>Payments</span></span>
+            {% if crm.get('pending_payments_count', 0) > 0 %}
+            <span class="admin-crm-badge">{{ crm.pending_payments_count }}</span>
+            {% endif %}
+        </button>
+
+        <div class="admin-crm-group-label"><i class="fa-solid fa-sliders"></i> Operations</div>
+        <button type="button" class="admin-crm-link" data-section="pricing" onclick="switchSection('pricing', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-tags"></i><span>Pricing</span></span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="gallery" onclick="switchSection('gallery', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-images"></i><span>Gallery</span></span>
+            {% if pending_gallery_count|default(0) > 0 %}
+            <span class="admin-crm-badge hot">{{ pending_gallery_count }}</span>
+            {% endif %}
+        </button>
+        <button type="button" class="admin-crm-link" data-section="promotions" onclick="switchSection('promotions', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-bullhorn"></i><span>Promotions</span></span>
+            <span class="admin-crm-badge live">LIVE</span>
+        </button>
+        <button type="button" class="admin-crm-link" data-section="settings" onclick="switchSection('settings', this)">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-gear"></i><span>Settings</span></span>
+        </button>
+        <button type="button" class="admin-crm-link" onclick="showMyIdCard()">
+            <span class="admin-crm-link-inner"><i class="fa-solid fa-id-card"></i><span>My ID Card</span></span>
+        </button>
+
+        <div class="admin-crm-footer">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-white fw-semibold" style="font-size: 0.78rem;">Full Bookings Report</span>
+                <span class="admin-crm-badge hot">CSV</span>
+            </div>
+            <button type="button" class="admin-crm-download-btn" onclick="downloadAdminBookingsCsv()">
+                <span>Download</span>
+                <i class="fa-solid fa-download"></i>
+            </button>
+        </div>
+    </aside>
+
     <!-- Main Content Panel -->
     <main class="admin-main animate-fade-in" style="flex: 1; padding: 2rem; min-width: 0;">
         {% if show_welcome %}
@@ -285,135 +359,160 @@
         <!-- Content Sections Container -->
         <div id="contentSections">
             
-            <!-- SECTION: Dashboard Overview -->
+            <!-- SECTION: Dashboard Overview (CRM Desktop Layout) -->
             <div id="section-dashboard" class="dashboard-section">
-                <!-- Stats Row -->
-                <div class="metrics-grid">
-                    <div class="metric-card success">
-                        <div class="metric-icon"><i class="fa-solid fa-user-plus"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Total Bookings</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ bookings|length }}</div>
+                <!-- Top CRM KPI Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
+                    <div class="crm-hero-card crm-hero-violet">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="text-uppercase fw-semibold" style="font-size: 0.74rem; letter-spacing: 0.06em; opacity: 0.9;">Total Bookings</span>
+                            <span class="badge" style="background: rgba(255,255,255,0.2); font-size: 0.7rem;">{{ crm.get('active_bookings_count', 0) }} Active</span>
                         </div>
+                        <div style="font-size: 2.25rem; font-weight: 800; line-height: 1.1; margin: 0.5rem 0 0.25rem;">{{ bookings|length }}</div>
+                        <div style="font-size: 0.8rem; opacity: 0.88;">{{ crm.get('completed_bookings_count', 0) }} Completed • {{ paused_packages_count }} Paused</div>
                     </div>
-                    <div class="metric-card primary">
-                        <div class="metric-icon"><i class="fa-regular fa-calendar-check"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Today's Sessions</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ today_sessions|length }}</div>
+
+                    <div class="crm-hero-card crm-hero-cyan">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <span class="text-uppercase fw-semibold" style="font-size: 0.74rem; letter-spacing: 0.06em; opacity: 0.9;">Verified Revenue</span>
+                            <span class="badge" style="background: rgba(255,255,255,0.2); font-size: 0.7rem;">{{ crm.get('paid_bookings_count', 0) }} Paid</span>
                         </div>
+                        <div style="font-size: 2.25rem; font-weight: 800; line-height: 1.1; margin: 0.5rem 0 0.25rem;">₹{{ '{:,}'.format(crm.get('total_revenue', 0)) }}</div>
+                        <div style="font-size: 0.8rem; opacity: 0.88;">₹{{ '{:,}'.format(crm.get('pending_revenue', 0)) }} Pending Verification / Pay Later</div>
                     </div>
-                    <div class="metric-card warning">
-                        <div class="metric-icon"><i class="fa-solid fa-user-group"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Total Students</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ students|length }}</div>
+
+                    <div class="flex flex-col gap-3 justify-between">
+                        <div class="crm-mini-stat">
+                            <div class="d-flex align-items-center gap-3">
+                                <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(168,85,247,0.16); color: #c084fc; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fa-regular fa-calendar-check"></i>
+                                </div>
+                                <div>
+                                    <div class="text-muted" style="font-size: 0.74rem; font-weight: 600;">Today's Sessions</div>
+                                    <div class="text-white fw-bold" style="font-size: 1.1rem;">{{ today_sessions|length }} Scheduled</div>
+                                </div>
+                            </div>
+                            <span class="crm-delta-pill up">Live IST</span>
                         </div>
-                    </div>
-                    <div class="metric-card accent">
-                        <div class="metric-icon"><i class="fa-solid fa-user-tie"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Total Coaches</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ trainers|length }}</div>
+                        <div class="crm-mini-stat">
+                            <div class="d-flex align-items-center gap-3">
+                                <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(6,182,212,0.16); color: #22d3ee; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-user-tie"></i>
+                                </div>
+                                <div>
+                                    <div class="text-muted" style="font-size: 0.74rem; font-weight: 600;">Coaches &amp; Accounts</div>
+                                    <div class="text-white fw-bold" style="font-size: 1.1rem;">{{ trainers|length }} Coaches • {{ activities|length }} Active</div>
+                                </div>
+                            </div>
+                            <span class="crm-delta-pill {{ 'warn' if crm.get('pending_coach_approvals', 0) > 0 else 'up' }}">
+                                {{ crm.get('pending_coach_approvals', 0) }} Pending
+                            </span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Pause/Resume Stats Row -->
-                <div class="metrics-grid">
-                    <div class="metric-card warning" style="border-left: 4px solid var(--color-warning);">
-                        <div class="metric-icon"><i class="fa-solid fa-circle-pause"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Paused Packages</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ paused_packages_count }}</div>
-                        </div>
+                <!-- Compact Operational Pause/Resume Strip -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+                    <div class="crm-mini-stat" style="border-left: 3px solid var(--color-warning);">
+                        <span class="text-muted" style="font-size: 0.76rem; font-weight: 600;">Paused Packages</span>
+                        <span class="fw-bold text-warning" style="font-size: 1.05rem;">{{ paused_packages_count }}</span>
                     </div>
-                    <div class="metric-card primary" style="border-left: 4px solid var(--color-primary);">
-                        <div class="metric-icon"><i class="fa-solid fa-arrows-spin"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Auto Resume Today</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ auto_resume_today_count }}</div>
-                        </div>
+                    <div class="crm-mini-stat" style="border-left: 3px solid var(--color-primary);">
+                        <span class="text-muted" style="font-size: 0.76rem; font-weight: 600;">Auto Resume Today</span>
+                        <span class="fw-bold text-info" style="font-size: 1.05rem;">{{ auto_resume_today_count }}</span>
                     </div>
-                    <div class="metric-card success" style="border-left: 4px solid var(--color-success);">
-                        <div class="metric-icon"><i class="fa-solid fa-calendar-minus"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Paused This Week</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ paused_this_week_count }}</div>
-                        </div>
+                    <div class="crm-mini-stat" style="border-left: 3px solid var(--color-success);">
+                        <span class="text-muted" style="font-size: 0.76rem; font-weight: 600;">Paused This Week</span>
+                        <span class="fw-bold text-success" style="font-size: 1.05rem;">{{ paused_this_week_count }}</span>
                     </div>
-                    <div class="metric-card accent" style="border-left: 4px solid var(--color-danger);">
-                        <div class="metric-icon"><i class="fa-solid fa-hourglass-half"></i></div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Resume Pending</div>
-                            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1; margin-top: 0.25rem;">{{ resume_pending_count }}</div>
-                        </div>
+                    <div class="crm-mini-stat" style="border-left: 3px solid var(--color-danger);">
+                        <span class="text-muted" style="font-size: 0.76rem; font-weight: 600;">Resume Pending</span>
+                        <span class="fw-bold text-danger" style="font-size: 1.05rem;">{{ resume_pending_count }}</span>
                     </div>
                 </div>
 
-                <!-- Mid-Row Grid: Upcoming Sessions & Bookings Overview -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                    <!-- Left: Upcoming Sessions -->
-                    <div class="glass-panel lg:col-span-2" style="padding: 1.5rem;">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="font-display" style="font-size: 1.25rem; margin: 0;">Upcoming Sessions</h3>
-                            <a href="#" class="text-primary small" onclick="switchSection('sessions')">View All</a>
+                <!-- Main Analytics Grid (Left 2/3 Trend + Donuts, Right 1/3 Schedule + Weekday Bars) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+                    <div class="lg:col-span-2 flex flex-col gap-5">
+                        <!-- Smooth Trend Line Chart -->
+                        <div class="crm-surface">
+                            <div class="flex justify-between items-center mb-3">
+                                <div>
+                                    <h3 class="font-display text-white" style="font-size: 1.15rem; margin: 0;">Bookings vs Completed Trend</h3>
+                                    <div class="text-muted" style="font-size: 0.76rem;">Track booking intake across timeframes</div>
+                                </div>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="chartViewBtn" style="padding: 0.25rem 0.65rem; font-size: 0.8rem; color: var(--color-text-secondary); border-color: rgba(255,255,255,0.12);">
+                                        Weekly
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark" style="min-width: 120px;">
+                                        <li><a class="dropdown-item" href="#" onclick="updateChartData('daily'); return false;">Daily</a></li>
+                                        <li><a class="dropdown-item active" href="#" onclick="updateChartData('weekly'); return false;">Weekly</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="updateChartData('monthly'); return false;">Monthly</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="updateChartData('yearly'); return false;">Yearly</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div style="position: relative; height: 220px;">
+                                <canvas id="bookingsChart"></canvas>
+                            </div>
                         </div>
-                        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                            {% for session in today_sessions[:4] %}
-                            <div class="flex items-center justify-between p-3 rounded-3" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05);">
-                                <div class="flex items-center gap-3">
-                                    <div style="background: rgba(6, 182, 212, 0.1); color: var(--color-primary); font-weight: 700; padding: 0.4rem 0.8rem; border-radius: var(--radius-sm); font-size: 0.85rem;">
-                                        {{ session.time }}
-                                    </div>
+
+                        <!-- Bottom 2 Donut Charts Row -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="crm-surface">
+                                <h3 class="font-display text-white mb-3" style="font-size: 1.05rem;">Bookings By Package</h3>
+                                <div style="position: relative; height: 190px;">
+                                    <canvas id="bookingsByPackageChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="crm-surface">
+                                <h3 class="font-display text-white mb-3" style="font-size: 1.05rem;">Payment &amp; Verification Split</h3>
+                                <div style="position: relative; height: 190px;">
+                                    <canvas id="paymentSplitChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Upcoming Sessions, Weekday Bar Chart, Notice Board -->
+                    <div class="flex flex-col gap-5">
+                        <div class="crm-surface">
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="font-display text-white" style="font-size: 1.08rem; margin: 0;">Upcoming Sessions</h3>
+                                <a href="#" class="text-primary small" onclick="switchSection('sessions'); return false;">View All</a>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+                                {% for session in today_sessions[:3] %}
+                                <div class="flex items-center justify-between p-2.5 rounded-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);">
                                     <div>
-                                        <div style="font-weight: 600;">{{ session.package|title }} Training</div>
-                                        <div class="text-muted" style="font-size: 0.8rem;">🏊 Swimmer: {{ session.student|title }}</div>
+                                        <div class="fw-semibold text-white" style="font-size: 0.86rem;">{{ session.student|title }}</div>
+                                        <div class="text-muted" style="font-size: 0.74rem;">{{ session.package|title }} • Coach {{ session.trainer_username|title }}</div>
                                     </div>
+                                    <span class="badge" style="background: rgba(6, 182, 212, 0.16); color: #22d3ee; font-size: 0.74rem;">{{ session.time }}</span>
                                 </div>
-                                <div class="text-secondary" style="font-size: 0.85rem;">
-                                    <i class="fa-solid fa-user-tie"></i> Coach {{ session.trainer_username|title }}
-                                </div>
+                                {% else %}
+                                <p class="text-muted mb-0" style="text-align: center; padding: 1.25rem 0; font-size: 0.84rem;">No sessions scheduled for today.</p>
+                                {% endfor %}
                             </div>
-                            {% else %}
-                            <p class="text-muted" style="text-align: center; padding: 2rem 0;">No upcoming sessions scheduled for today.</p>
-                            {% endfor %}
                         </div>
-                    </div>
 
-                    <!-- Right Column: Chart & Notices -->
-                    <div class="flex flex-col gap-6">
-                        <!-- Bookings Overview Chart -->
-                    <div class="glass-panel" style="padding: 1.5rem;">
-                        <div class="flex justify-between items-center mb-3">
-                            <h3 class="font-display" style="font-size: 1.25rem; margin: 0;">Bookings Overview</h3>
-                            <div class="dropdown">
-                                <button class="btn btn-outline btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="chartViewBtn" style="padding: 0.2rem 0.5rem; font-size: 0.8rem; color: var(--color-text-secondary); border-color: rgba(255,255,255,0.1);">
-                                    Weekly
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark" style="min-width: 120px;">
-                                    <li><a class="dropdown-item" href="#" onclick="updateChartData('daily'); return false;">Daily</a></li>
-                                    <li><a class="dropdown-item active" href="#" onclick="updateChartData('weekly'); return false;">Weekly</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateChartData('monthly'); return false;">Monthly</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateChartData('yearly'); return false;">Yearly</a></li>
-                                </ul>
+                        <div class="crm-surface">
+                            <h3 class="font-display text-white mb-3" style="font-size: 1.05rem;">Sessions / Week Day</h3>
+                            <div style="position: relative; height: 185px;">
+                                <canvas id="weekdayBarChart"></canvas>
                             </div>
                         </div>
-                        <div style="position: relative; height: 200px;">
-                            <canvas id="bookingsChart"></canvas>
-                        </div>
-                    </div>
-                        
-                        <!-- Notice Board Post Widget -->
-                        <div class="glass-panel" style="padding: 1.5rem;">
-                            <h3 class="font-display text-primary" style="font-size: 1.25rem; margin-bottom: 1rem;"><i class="fa-solid fa-bullhorn text-accent me-2"></i> Global Notice Board</h3>
-                            <p class="text-muted small mb-3">Broadcast a message to ALL Swimmers and Coaches. They will receive a notification.</p>
+
+                        <div class="crm-surface">
+                            <h3 class="font-display text-primary" style="font-size: 1.08rem; margin-bottom: 0.65rem;"><i class="fa-solid fa-bullhorn text-accent me-2"></i>Global Notice Board</h3>
+                            <p class="text-muted small mb-2">Broadcast to Swimmers &amp; Coaches (auto-clears in 7 days).</p>
                             <form action="/api/notices" method="POST">
-                                <div class="mb-3">
-                                    <textarea class="form-control" name="message" rows="3" placeholder="Type your global notice here..." required style="background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;"></textarea>
+                                <div class="mb-2">
+                                    <textarea class="form-control" name="message" rows="2" placeholder="Type your global notice..." required style="background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 0.85rem;"></textarea>
                                 </div>
                                 <div class="text-end">
-                                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane me-1"></i> Broadcast Notice</button>
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane me-1"></i> Broadcast</button>
                                 </div>
                             </form>
                         </div>
@@ -423,7 +522,7 @@
                 <!-- Bottom Section: Recent Bookings -->
                 <div class="grid grid-cols-1 gap-6">
                     <!-- Recent Bookings Table -->
-                    <div class="glass-panel" style="padding: 1.5rem;">
+                    <div class="crm-surface">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-display" style="font-size: 1.25rem; margin: 0;">Recent Bookings</h3>
                             <a href="#" class="text-primary small" onclick="switchSection('bookings')">View All</a>
@@ -2198,7 +2297,7 @@
 {% include 'components/mobile_bottom_nav.html' %}
 
 <script src="{{ url_for('static', filename='common.js') }}?v=1.1.4"></script>
-<script src="{{ url_for('static', filename='dashboard_core.js') }}?v=1.1.3"></script>
+<script src="{{ url_for('static', filename='dashboard_core.js') }}?v=20261205_crm"></script>
 <script src="{{ url_for('static', filename='payment_core.js') }}?v=1.1.3"></script>
 
 <script>
@@ -2215,18 +2314,27 @@
             activeSection.classList.remove('d-none');
         }
 
-        // 2. Reset desktop tab buttons
+        // 2. Reset mobile horizontal tabs & desktop CRM sidebar links
         document.querySelectorAll('.admin-tab-btn').forEach(btn => {
             btn.classList.remove('btn-primary');
             btn.classList.add('btn-secondary');
         });
+        document.querySelectorAll('.admin-crm-link').forEach(link => {
+            link.classList.remove('active');
+            link.removeAttribute('aria-current');
+        });
 
-        // 3. Highlight target desktop tab button
+        // 3. Highlight target desktop sidebar link & mobile horizontal tab button
         let targetBtn = document.querySelector(`.admin-tab-btn[data-section="${sectionId}"]`) ||
                         document.querySelector(`.admin-tab-btn[onclick*="switchSection('${sectionId}'"]`);
         if (targetBtn) {
             targetBtn.classList.remove('btn-secondary');
             targetBtn.classList.add('btn-primary');
+        }
+        let targetSideLink = document.querySelector(`.admin-crm-link[data-section="${sectionId}"]`);
+        if (targetSideLink) {
+            targetSideLink.classList.add('active');
+            targetSideLink.setAttribute('aria-current', 'page');
         }
 
         // 4. Update mobile bottom navigation
@@ -2268,6 +2376,36 @@
         } catch (e) {
             console.warn('Session storage error:', e);
         }
+    }
+
+    function downloadAdminBookingsCsv() {
+        const rows = {{ bookings|tojson }};
+        const header = ['Booking ID', 'Swimmer', 'Phone', 'Coach', 'Package', 'Start Date', 'Time', 'Persons', 'Fee', 'Payment Status', 'Location'];
+        const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [header.map(escapeCell).join(',')];
+        rows.forEach(b => {
+            lines.push([
+                b.booking_code || b.id,
+                b.student,
+                b.owner_phone,
+                b.trainer_username,
+                b.package,
+                b.start_date,
+                b.time,
+                b.persons,
+                b.fee,
+                b.payment_status || b.status,
+                b.location
+            ].map(escapeCell).join(','));
+        });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'swimtrackpro-bookings-report.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
     }
 
     // Proof verification handler (Accepted / Decline)
@@ -2393,12 +2531,13 @@
                     datasets: [{
                         label: 'Bookings',
                         data: {{ chart_data|tojson }},
-                        borderColor: '#06b6d4',
-                        backgroundColor: 'rgba(6, 182, 212, 0.05)',
-                        borderWidth: 3.5,
+                        borderColor: '#22d3ee',
+                        backgroundColor: 'rgba(34, 211, 238, 0.12)',
+                        borderWidth: 3,
                         fill: true,
-                        tension: 0.4,
+                        tension: 0.42,
                         pointRadius: 4,
+                        pointBackgroundColor: '#22d3ee',
                         pointHoverRadius: 7
                     }]
                 },
@@ -2411,27 +2550,99 @@
                     scales: {
                         x: {
                             grid: { display: false },
-                            ticks: { color: '#a1a1aa' }
+                            ticks: { color: '#94a3b8' }
                         },
                         y: {
                             beginAtZero: true,
                             grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                            ticks: { color: '#a1a1aa' }
+                            ticks: { color: '#94a3b8' }
                         }
                     }
                 }
             });
         }
-        
+
+        const pkgChartEl = document.getElementById('bookingsByPackageChart');
+        if (pkgChartEl) {
+            new Chart(pkgChartEl, {
+                type: 'doughnut',
+                data: {
+                    labels: {{ crm.get('package_labels', ['Single', 'Monthly', 'Long Term', 'Custom', 'Demo'])|tojson }},
+                    datasets: [{
+                        data: {{ crm.get('package_values', [0, 0, 0, 0, 0])|tojson }},
+                        backgroundColor: ['#22d3ee', '#3b82f6', '#a855f7', '#ec4899', '#10b981'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { position: 'right', labels: { color: '#cbd5e1', boxWidth: 10, padding: 10, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        const payChartEl = document.getElementById('paymentSplitChart');
+        if (payChartEl) {
+            new Chart(payChartEl, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Paid', 'Pending / Pay Later'],
+                    datasets: [{
+                        data: [{{ crm.get('paid_bookings_count', 0) }}, {{ crm.get('pending_payments_count', 0) }}],
+                        backgroundColor: ['#14b8a6', '#c084fc'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { position: 'right', labels: { color: '#cbd5e1', boxWidth: 10, padding: 10, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        const barChartEl = document.getElementById('weekdayBarChart');
+        if (barChartEl) {
+            new Chart(barChartEl, {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Sessions',
+                        data: {{ chart_data|tojson }},
+                        backgroundColor: '#22d3ee',
+                        borderRadius: 6,
+                        barPercentage: 0.48
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
         window.updateChartData = function(view) {
             if (!window.bookingsChartInstance) return;
-            
+
             const btn = document.getElementById('chartViewBtn');
             if (btn) btn.textContent = view.charAt(0).toUpperCase() + view.slice(1);
-            
+
             let newLabels = [];
             let newData = [];
-            
+
             if (view === 'daily') {
                 newLabels = ['8am', '10am', '12pm', '2pm', '4pm', '6pm', '8pm'];
                 newData = [1, 3, 2, 5, 4, 7, 2];
@@ -2439,13 +2650,13 @@
                 newLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                 newData = {{ chart_data|tojson }};
             } else if (view === 'monthly') {
-                newLabels = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
-                newData = [12, 19, 15, 25];
+                newLabels = {{ crm.get('trend_labels', ['Week 1', 'Week 2', 'Week 3', 'Week 4'])|tojson }};
+                newData = {{ crm.get('trend_booked', [0, 0, 0, 0])|tojson }};
             } else if (view === 'yearly') {
                 newLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                 newData = [40, 55, 45, 60, 75, 90, 85, 70, 65, 50, 45, 30];
             }
-            
+
             window.bookingsChartInstance.data.labels = newLabels;
             window.bookingsChartInstance.data.datasets[0].data = newData;
             window.bookingsChartInstance.update();

@@ -189,6 +189,49 @@ def get_admin_dashboard_data(current_user, data=None):
     published_gallery_count = sum(1 for p in gallery_photos if p['is_published'])
     pending_gallery_count = len(gallery_photos) - published_gallery_count
 
+    # CRM overview breakdowns (computed in-memory from already-loaded bookings & trainers)
+    total_revenue = sum(int(b.get('fee') or 0) for b in bookings_data if str(b.get('payment_status') or b.get('status') or '').lower() == 'paid')
+    pending_revenue = sum(int(b.get('fee') or 0) for b in bookings_data if str(b.get('payment_status') or b.get('status') or '').lower() != 'paid')
+    active_bookings_count = sum(1 for b in bookings_data if not b.get('is_completed') and str(b.get('pause_status') or '').upper() != 'PAUSED')
+    completed_bookings_count = sum(1 for b in bookings_data if b.get('is_completed'))
+    paid_bookings_count = sum(1 for b in bookings_data if str(b.get('payment_status') or b.get('status') or '').lower() == 'paid')
+    pending_payments_count = len(bookings_data) - paid_bookings_count
+    pending_coach_approvals = sum(1 for t in trainers_list if not t.get('is_approved'))
+
+    pkg_counts = {'Single': 0, 'Monthly': 0, 'Long Term': 0, 'Custom': 0, 'Demo': 0}
+    for b in bookings_data:
+        raw_p = str(b.get('package') or 'Single').strip().lower()
+        if raw_p == 'demo':
+            pkg_counts['Demo'] += 1
+        elif 'single' in raw_p:
+            pkg_counts['Single'] += 1
+        elif 'month' in raw_p and ('3' in raw_p or '6' in raw_p or '9' in raw_p or '12' in raw_p or 'year' in raw_p or '_' in raw_p):
+            pkg_counts['Long Term'] += 1
+        elif 'month' in raw_p:
+            pkg_counts['Monthly'] += 1
+        else:
+            pkg_counts['Custom'] += 1
+
+    # 6-month trend labels & booked vs completed series
+    month_labels = []
+    month_keys = []
+    cur_m = today_date.replace(day=1)
+    for _ in range(6):
+        month_keys.append(cur_m.strftime('%Y-%m'))
+        month_labels.append(cur_m.strftime('%b'))
+        prev_day = cur_m - timedelta(days=1)
+        cur_m = prev_day.replace(day=1)
+    month_keys.reverse()
+    month_labels.reverse()
+    booked_by_m = {k: 0 for k in month_keys}
+    completed_by_m = {k: 0 for k in month_keys}
+    for b in bookings_data:
+        sd = str(b.get('start_date') or '')[:7]
+        if sd in booked_by_m:
+            booked_by_m[sd] += 1
+            if b.get('is_completed'):
+                completed_by_m[sd] += 1
+
     return {
         'trainers': trainers_list,
         'bookings': bookings_data,
@@ -207,7 +250,21 @@ def get_admin_dashboard_data(current_user, data=None):
         'gallery_by_coach': gallery_by_coach,
         'published_gallery_count': published_gallery_count,
         'pending_gallery_count': pending_gallery_count,
-        'pricing_config': get_pricing_config_dict()
+        'pricing_config': get_pricing_config_dict(),
+        'admin_crm': {
+            'total_revenue': total_revenue,
+            'pending_revenue': pending_revenue,
+            'active_bookings_count': active_bookings_count,
+            'completed_bookings_count': completed_bookings_count,
+            'paid_bookings_count': paid_bookings_count,
+            'pending_payments_count': pending_payments_count,
+            'pending_coach_approvals': pending_coach_approvals,
+            'package_labels': list(pkg_counts.keys()),
+            'package_values': list(pkg_counts.values()),
+            'trend_labels': month_labels,
+            'trend_booked': [booked_by_m[k] for k in month_keys],
+            'trend_completed': [completed_by_m[k] for k in month_keys],
+        }
     }
 
 

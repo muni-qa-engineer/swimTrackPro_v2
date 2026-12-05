@@ -26,6 +26,11 @@ def test_all_role_dashboards_and_secondary_views(client):
 
     # Admin
     login.login_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
+    admin_html = client.get("/").get_data(as_text=True)
+    assert "admin-crm-sidebar" in admin_html
+    assert "bookingsByPackageChart" in admin_html
+    assert "paymentSplitChart" in admin_html
+    assert "weekdayBarChart" in admin_html
     for route in ("/", "/booking", "/my-bookings", "/calendar", "/payments", "/profile", "/promo"):
         assert client.get(route).status_code == 200
 

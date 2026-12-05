@@ -326,7 +326,7 @@ function renderCalendar() {
 //   localStorage.setItem('activeSwimmer', name);
 // }
 
-if (tabBookings && tabCalendar) {
+if (typeof tabBookings !== 'undefined' && typeof tabCalendar !== 'undefined' && tabBookings && tabCalendar) {
   tabBookings.addEventListener('click', showBookings);
   tabCalendar.addEventListener('click', showCalendar);
 
@@ -363,7 +363,7 @@ if (tabBookings && tabCalendar) {
 // The field should remain empty when the Booking page opens.
 localStorage.removeItem('activeSwimmer');
 
-if (studentSelect) {
+if (typeof studentSelect !== 'undefined' && studentSelect) {
   studentSelect.value = '';
 }
 
