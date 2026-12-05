@@ -371,6 +371,11 @@ def update_booking(booking_id):
         if (booking.get("trainer_username") or "").strip().lower() != trainer_user:
             flash("Unauthorized action", "danger")
             return redirect(url_for("my_bookings_page"))
+    elif role == "guest":
+        phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
+        if phone and clean_phone(booking.get("owner_phone")) != phone:
+            flash("Unauthorized action", "danger")
+            return redirect(url_for("my_bookings_page"))
 
     student = (request.form.get("student") or booking.get("student") or "").strip()
     start_date = (request.form.get("start_date") or booking.get("start_date") or "").strip()
@@ -382,9 +387,30 @@ def update_booking(booking_id):
     persons = int(request.form.get("persons") or booking.get("persons") or 1)
     fee = int(float(request.form.get("fee") or booking.get("fee") or 0))
 
+    existing_ps = (booking.get("payment_status") or "not_paid").strip().lower()
+    payment_choice = (request.form.get("payment_status") or "").strip().lower()
+    if role in ("admin", "trainer"):
+        if payment_choice == "paid":
+            new_payment_status = "paid"
+        elif payment_choice in ("pending", "pending_verification", "pending verification"):
+            new_payment_status = "pending_verification"
+        elif payment_choice in ("not paid", "not_paid", "unpaid", "pay_later", "pay later"):
+            new_payment_status = "not_paid"
+        else:
+            new_payment_status = existing_ps
+    else:
+        if existing_ps == "paid":
+            new_payment_status = "paid"
+        elif payment_choice == "paid":
+            new_payment_status = "pending_verification"
+        elif payment_choice in ("not paid", "not_paid", "unpaid"):
+            new_payment_status = "not_paid"
+        else:
+            new_payment_status = existing_ps
+
     raw_trainer = booking.get("trainer_username") or "asdf"
     is_admin = role in ("admin", "trainer")
-    is_active = booking.get("payment_status") == "paid" or booking.get("lifecycle_status") == "active"
+    is_active = new_payment_status == "paid" or booking.get("lifecycle_status") == "active"
     if (is_admin or not is_active) and request.form.get("trainer_username"):
         raw_trainer = request.form.get("trainer_username")
     trainer_username = trainer_repo.resolve_canonical_username(raw_trainer)
@@ -425,13 +451,15 @@ def update_booking(booking_id):
                 session_time = %s,
                 fee = %s,
                 persons = %s,
+                payment_status = %s,
                 trainer_username = %s,
                 last_status_change = CURRENT_TIMESTAMP
             WHERE id = %s
             """,
             (
                 student_rec["id"], location_id, start_date, end_date, package,
-                selected_days, location, time_str, fee, persons, trainer_username, str(booking_id),
+                selected_days, location, time_str, fee, persons, new_payment_status,
+                trainer_username, str(booking_id),
             ),
         )
 

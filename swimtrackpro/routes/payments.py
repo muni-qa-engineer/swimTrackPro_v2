@@ -13,7 +13,10 @@ from services.cloudinary_service import upload_image
 
 _STATUS_LABEL_TO_CANONICAL = {
     "not paid": "not_paid",
+    "not_paid": "not_paid",
+    "unpaid": "not_paid",
     "pending verification": "pending_verification",
+    "pending_verification": "pending_verification",
     "paid": "paid",
 }
 
