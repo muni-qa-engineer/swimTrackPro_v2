@@ -325,6 +325,38 @@ def book():
 
 
 @login_required
+def _edit_form_package_value(raw_package):
+    """Map stored booking package names to exact editBooking.html <select> option values."""
+    clean = str(raw_package or "").strip().lower()
+    if clean == "demo":
+        return "Demo"
+    if clean == "single":
+        return "Single"
+    if clean == "custom":
+        return "Custom"
+    if clean in ("3_months", "3months", "3-months", "3 months", "long term (3 months)"):
+        return "3_months"
+    if clean in ("6_months", "6months", "6-months", "6 months", "long term (6 months)"):
+        return "6_months"
+    if clean in ("9_months", "9months", "9-months", "9 months", "long term (9 months)"):
+        return "9_months"
+    if clean in ("12_months", "12months", "12-months", "12 months", "1 year", "1_year", "long term (1 year)"):
+        return "12_months"
+    if clean == "monthly" or clean.startswith("monthly"):
+        return "Monthly"
+    canon = normalize_package_key(raw_package)
+    if canon == "demo":
+        return "Demo"
+    if canon == "single":
+        return "Single"
+    if canon == "custom":
+        return "Custom"
+    if canon in ("3_months", "6_months", "9_months", "12_months"):
+        return canon
+    return "Monthly"
+
+
+@login_required
 def edit_booking(booking_id):
     booking = booking_repo.get_booking_by_id(booking_id)
     if not booking:
@@ -346,7 +378,7 @@ def edit_booking(booking_id):
     raw_days = booking.get("selected_days") or ""
     selected_days_list = [d.strip() for d in str(raw_days).split(",") if d.strip()]
     booking_prepared = dict(booking)
-    booking_prepared["normalized_package"] = normalize_package_key(booking.get("package")) or booking.get("package", "Single")
+    booking_prepared["normalized_package"] = _edit_form_package_value(booking.get("package"))
     booking_prepared["selected_days_list"] = selected_days_list
 
     return render_template(
@@ -440,6 +472,13 @@ def update_booking(booking_id):
     loc_rec = account_repo.ensure_client_location(booking["account_id"], location)
     location_id = loc_rec["id"] if loc_rec else None
 
+    schedule_changed = (
+        start_date != (booking.get("start_date") or "")
+        or end_date != (booking.get("end_date") or "")
+        or package.lower() != (booking.get("package") or "").lower()
+        or selected_days.lower() != (booking.get("selected_days") or "").lower()
+    )
+
     with db_cursor(commit=True) as cur:
         cur.execute(
             """
@@ -450,6 +489,7 @@ def update_booking(booking_id):
                 end_date = %s,
                 package = %s,
                 selected_days = %s,
+                calendar_dates_override = CASE WHEN %s THEN '' ELSE calendar_dates_override END,
                 location_snapshot = %s,
                 session_time = %s,
                 fee = %s,
@@ -461,7 +501,7 @@ def update_booking(booking_id):
             """,
             (
                 student_rec["id"], location_id, start_date, end_date, package,
-                selected_days, location, time_str, fee, persons, new_payment_status,
+                selected_days, schedule_changed, location, time_str, fee, persons, new_payment_status,
                 trainer_username, str(booking_id),
             ),
         )

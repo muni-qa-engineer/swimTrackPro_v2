@@ -411,3 +411,38 @@ def test_edit_booking_updates_payment_status_paid_and_unpaid(client, cleanup_pho
     assert b_paid["start_date"] == new_date
     assert b_paid["selected_days"] == "Monday,Wednesday"
     assert not any(str(p["id"]) == bid for p in get_trainer_dashboard_data(SAMPLE_COACH_USERNAME)["pending_payments"])
+
+    # Opening /edit/<id> for Monthly must pre-select Monthly (not Demo!) and preserve Monday/Wednesday
+    edit_monthly_html = client.get(f"/edit/{bid}").get_data(as_text=True)
+    assert '<option value="Monthly" selected>' in edit_monthly_html
+    assert '<option value="Demo" selected>' not in edit_monthly_html
+    assert 'id="monday" checked' in edit_monthly_html
+    assert 'id="wednesday" checked' in edit_monthly_html
+
+    # Converting to Custom with Mon,Tue,Wed and re-opening /edit/<id> must pre-select Custom and Mon,Tue,Wed
+    custom_end = (ist_now + timedelta(days=25)).strftime("%Y-%m-%d")
+    res_custom = client.post(
+        f"/update/{bid}",
+        data={
+            "student": "EditPay Swimmer",
+            "date": new_date,
+            "end_date": custom_end,
+            "package": "Custom",
+            "selected_days": ["Monday", "Tuesday", "Wednesday"],
+            "location": "Edit Pool, Hyderabad",
+            "time": "05:00 PM",
+            "persons": "1",
+            "fee": "4500",
+            "payment_status": "Not Paid",
+            "trainer_username": SAMPLE_COACH_USERNAME,
+        },
+        follow_redirects=False,
+    )
+    assert res_custom.status_code == 302
+    edit_custom_html = client.get(f"/edit/{bid}").get_data(as_text=True)
+    assert '<option value="Custom" selected>' in edit_custom_html
+    assert '<option value="Demo" selected>' not in edit_custom_html
+    assert 'id="monday" checked' in edit_custom_html
+    assert 'id="tuesday" checked' in edit_custom_html
+    assert 'id="wednesday" checked' in edit_custom_html
+    assert 'value="4500"' in edit_custom_html

@@ -165,10 +165,11 @@
                 </label>
 
                 {% set selected_days_list = booking.selected_days_list or [] %}
-                {% set selected_days_text = booking.selected_days or '' %}
+                {% set selected_days_lower = selected_days_list | map('lower') | list %}
+                {% set selected_days_text_lower = (booking.selected_days or '') | lower %}
                 <div class="class-day-checkboxes mt-2">
                     {% for day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
-                    {% set is_day_checked = (day in selected_days_list) or (day[:3] in selected_days_list) or (day in selected_days_text) or (day[:3] in selected_days_text) %}
+                    {% set is_day_checked = (day|lower in selected_days_lower) or (day[:3]|lower in selected_days_lower) or (day|lower in selected_days_text_lower) or (day[:3]|lower in selected_days_text_lower) %}
                     <div>
                         <input class="class-day d-none" type="checkbox" name="selected_days" value="{{ day }}" id="{{ day|lower }}" {% if is_day_checked %}checked{% endif %}>
                         <label class="day-checkbox-label" for="{{ day|lower }}">{{ day[:3] }}</label>
@@ -371,10 +372,10 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
 
-        updateEditBookingFee();
+        updateEditBookingFee(isInitial);
     }
 
-    function updateEditBookingFee() {
+    function updateEditBookingFee(isInitial = false) {
         if (!feeInput) return;
 
         const selected = [...dayCheckboxes].filter(cb => cb.checked).map(cb => cb.value);
@@ -383,6 +384,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let finalFee = 0;
         let quote = null;
+        let totalClasses = 0;
 
         if (typeof PricingEngine !== 'undefined') {
             if (pkgVal === 'Demo') {
@@ -461,11 +463,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         feeInput.placeholder = '';
-        feeInput.value = finalFee;
+        if (!isInitial || !feeInput.value || Number(feeInput.value) === 0) {
+            feeInput.value = finalFee;
+        }
+        const displayedFee = Number(feeInput.value || finalFee || 0);
 
         const rateEl = document.getElementById('bookingPerSessionRate');
         if (rateEl) {
-            if (finalFee > 0) {
+            if (displayedFee > 0) {
                 rateEl.style.display = 'block';
                 let sessionCount = 1;
                 if (pkgVal === 'Monthly') sessionCount = selected.length === 2 ? 8 : 12;
@@ -484,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const customRate = (window.SWIMTRACK_PRICING_CONFIG && window.SWIMTRACK_PRICING_CONFIG.base_prices && window.SWIMTRACK_PRICING_CONFIG.base_prices.custom) || 750;
                     rateEl.innerHTML = `<i class="fa-solid fa-circle-info me-1"></i> ₹${customRate.toLocaleString('en-IN')} / session &bull; ${sessionCount} sessions`;
                 } else {
-                    const perSession = sessionCount > 0 ? Math.round(finalFee / sessionCount) : finalFee;
+                    const perSession = sessionCount > 0 ? Math.round(displayedFee / sessionCount) : displayedFee;
                     if (sessionCount > 1) {
                         rateEl.innerHTML = `<i class="fa-solid fa-circle-info me-1"></i> ₹${perSession.toLocaleString('en-IN')} / session &bull; ${sessionCount} sessions`;
                     } else {
