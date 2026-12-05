@@ -94,8 +94,8 @@ def toggle_favorite_coach():
         return jsonify({"status": "error", "message": "Guest login required."}), 403
 
     payload = get_payload()
-    trainer_username = (payload.get("trainer_username") or "").strip().lower()
-    guest_phone = clean_phone(session.get("guest_phone", ""))
+    trainer_username = trainer_repo.resolve_canonical_username(payload.get("trainer_username"))
+    guest_phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
     if not trainer_username or not guest_phone:
         return jsonify({"status": "error", "message": "Invalid trainer or phone."}), 400
 

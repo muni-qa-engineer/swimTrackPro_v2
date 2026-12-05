@@ -133,3 +133,40 @@ def test_demo_once_per_user_and_long_term_pause_resume(client, cleanup_phones):
     resume_res = my_pg.resume(long_id)
     assert resume_res.status_code == 200
     assert resume_res.get_json()["success"] is True
+
+
+def test_booking_resolves_case_insensitive_trainer_fk(client, cleanup_phones):
+    test_phone = "9990004455"
+    cleanup_phones.append(test_phone)
+
+    login = LoginPage(client)
+    booking_pg = BookingPage(client)
+    login.login_guest("Case Swimmer", test_phone)
+
+    with patch("swimtrackpro.routes.bookings.send_booking_confirmation_email"), \
+         patch("swimtrackpro.routes.bookings.send_booking_alert_email"):
+        # Passing uppercase coach username must resolve cleanly to exact trainers.username FK
+        res = booking_pg.create_booking(
+            student="Case Swimmer",
+            phone=test_phone,
+            package="Single",
+            date=_future_date(15),
+            time="07:00 AM",
+            location="Case FK Pool, Kondapur",
+            trainer_username=SAMPLE_COACH_USERNAME.upper(),
+        )
+        assert res.status_code == 200
+        bid = res.get_json()["booking_id"]
+        assert booking_pg.confirm_paylater(bid).status_code == 200
+
+        # Non-existent coach returns clean 400 error instead of 500 ForeignKeyViolation
+        bad = booking_pg.create_booking(
+            student="Case Swimmer",
+            phone=test_phone,
+            package="Single",
+            date=_future_date(16),
+            time="08:00 AM",
+            location="Case FK Pool, Kondapur",
+            trainer_username="nonexistent_coach_xyz",
+        )
+        assert bad.status_code == 400

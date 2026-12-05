@@ -431,7 +431,7 @@ def profile_upload_photo():
                         INSERT INTO gallery_photos (photo_url, trainer_username, display_label, section, caption, is_published, uploaded_by)
                         VALUES (%s, %s, %s, %s, %s, FALSE, 'coach')
                         """,
-                        (cloud_url, trainer_user, coach_name, section, caption or f"Training session with Coach {coach_name}"),
+                        (cloud_url, trainer["username"] if trainer else trainer_user, coach_name, section, caption or f"Training session with Coach {coach_name}"),
                     )
         if uploaded_urls:
             merged = [p.strip() for p in current_photos.split(",") if p.strip()] + uploaded_urls
@@ -527,7 +527,10 @@ def admin_delete_booking(booking_id):
 
 @admin_required("Only admin can assign coaches.")
 def assign_coach(booking_id):
-    trainer_username = (request.form.get("trainer_username") or "").strip().lower()
+    trainer_username = trainer_repo.resolve_canonical_username(request.form.get("trainer_username"))
+    if not trainer_username:
+        flash("Coach not found.", "danger")
+        return redirect(request.referrer or url_for("index"))
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE bookings SET trainer_username = %s WHERE id = %s", (trainer_username, str(booking_id)))
     flash("Coach assigned successfully.", "success")

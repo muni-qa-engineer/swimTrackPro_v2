@@ -146,7 +146,10 @@ def book():
     end_date_raw = (request.form.get("end_date") or "").strip()
     persons = int(request.form.get("persons") or 1)
     selected_days_raw = request.form.get("selected_days", "")
-    trainer_username = (request.form.get("trainer_username") or "asdf").strip().lower()
+    raw_trainer = (request.form.get("trainer_username") or "asdf").strip()
+    trainer_username = trainer_repo.resolve_canonical_username(raw_trainer)
+    if not trainer_username:
+        return _fail_response("Selected coach was not found. Please pick an active coach.")
     skill_level = (request.form.get("skill_level") or "Beginner").strip()
     lat = request.form.get("latitude")
     lng = request.form.get("longitude")
@@ -379,11 +382,15 @@ def update_booking(booking_id):
     persons = int(request.form.get("persons") or booking.get("persons") or 1)
     fee = int(float(request.form.get("fee") or booking.get("fee") or 0))
 
-    trainer_username = (booking.get("trainer_username") or "asdf").strip().lower()
+    raw_trainer = booking.get("trainer_username") or "asdf"
     is_admin = role in ("admin", "trainer")
     is_active = booking.get("payment_status") == "paid" or booking.get("lifecycle_status") == "active"
     if (is_admin or not is_active) and request.form.get("trainer_username"):
-        trainer_username = request.form.get("trainer_username").strip().lower()
+        raw_trainer = request.form.get("trainer_username")
+    trainer_username = trainer_repo.resolve_canonical_username(raw_trainer)
+    if not trainer_username:
+        flash("Selected coach was not found. Please pick an active coach.", "warning")
+        return redirect(url_for("edit_booking", booking_id=booking_id))
 
     conflicts = booking_repo.check_slot_conflicts(
         trainer_username=trainer_username,
@@ -903,7 +910,10 @@ def renew_booking():
         flash(err, "warning")
         return redirect(url_for("my_bookings_page"))
 
-    trainer_username = (original.get("trainer_username") or "asdf").strip().lower()
+    trainer_username = trainer_repo.resolve_canonical_username(original.get("trainer_username") or "asdf")
+    if not trainer_username:
+        flash("Assigned coach is no longer available for renewal. Please create a new booking.", "warning")
+        return redirect(url_for("my_bookings_page"))
     location_str = (original.get("location") or "").strip()
     conflicts = booking_repo.check_slot_conflicts(
         trainer_username=trainer_username,

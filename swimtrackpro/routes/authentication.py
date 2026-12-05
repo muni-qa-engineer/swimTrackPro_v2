@@ -462,7 +462,7 @@ def guest_recovery_send_otp():
         f"<p>Your SwimTrackPro account recovery OTP is: <strong>{otp}</strong></p>"
         f"<p>Valid for 10 minutes.</p>"
     )
-    ok, _err = send_email_sync("SwimTrackPro Account Recovery OTP", html, to_email=target_email, to_name=info["username"] or "Swimmer")
+    ok = bool(send_email_sync("SwimTrackPro Account Recovery OTP", html, to_email=target_email, to_name=info["username"] or "Swimmer"))
     if not ok:
         return jsonify({"success": False, "error": "Could not deliver OTP email right now. Please try again later."}), 500
 

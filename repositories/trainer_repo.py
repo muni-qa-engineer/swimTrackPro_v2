@@ -68,6 +68,15 @@ def get_trainer_by_username(username):
         return d
 
 
+def resolve_canonical_username(username):
+    """Return exact-case trainers.username primary key (case-insensitive lookup), or None."""
+    raw = (username or "").strip()
+    if not raw:
+        return None
+    coach = get_trainer_by_username(raw)
+    return coach["username"] if coach else None
+
+
 def get_trainer_map():
     coaches = list_approved_coaches()
     if coaches:

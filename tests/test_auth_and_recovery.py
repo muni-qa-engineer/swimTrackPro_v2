@@ -89,8 +89,8 @@ def test_guest_phone_status_and_otp_recovery_flow(client, cleanup_phones):
     assert f_json["found"] is True
     assert f_json["has_email"] is False
 
-    # Send OTP with new email (mock Brevo/SMTP sync mail)
-    with patch("swimtrackpro.routes.authentication.send_email_sync", return_value=(True, None)), \
+    # Send OTP with new email (mock Brevo/SMTP sync mail returning bool)
+    with patch("swimtrackpro.routes.authentication.send_email_sync", return_value=True), \
          patch("swimtrackpro.routes.authentication.send_email", return_value=None):
         sent = rec_page.send_otp(test_phone, "test_stp_v2_rec@example.com")
         assert sent.status_code == 200
