@@ -145,16 +145,26 @@ def get_published_gallery_photos(limit=40):
                 """,
                 (limit,),
             )
+            section_labels = {
+                "coaching": "Doorstep Coaching",
+                "achievements": "Achievements",
+                "swimmers": "Swimmers in Action",
+            }
             return [
                 {
                     "id": r[0],
+                    "url": r[1],
                     "photo_url": r[1],
                     "coach_username": r[2],
                     "coach_name": r[3],
+                    "author": r[3] or "SwimTrackPro Academy",
+                    "is_coach": bool(r[2]),
                     "coach_id": r[4],
-                    "section": r[5],
+                    "section": r[5] or "coaching",
+                    "category": (r[5] or "coaching").lower(),
+                    "category_label": section_labels.get((r[5] or "coaching").lower(), "Gallery"),
                     "caption": r[6] or "",
-                    "created_at": r[7],
+                    "created_at": r[7].strftime("%Y-%m-%d") if hasattr(r[7], "strftime") else str(r[7] or ""),
                 }
                 for r in cur.fetchall()
             ]

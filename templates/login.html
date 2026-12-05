@@ -348,7 +348,7 @@
             <div class="carousel-inner h-100">
                 {% if carousel_images %}
                     {% for img in carousel_images %}
-                        <div class="carousel-item h-100 {% if loop.first %}active{% endif %}" style="background: url('{{ img.url }}') center center / cover no-repeat;">
+                        <div class="carousel-item h-100 {% if loop.first %}active{% endif %}" style="background: url('{{ img.url or img.image_url }}') center center / cover no-repeat;">
                         </div>
                     {% endfor %}
                 {% else %}

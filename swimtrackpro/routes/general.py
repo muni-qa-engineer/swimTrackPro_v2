@@ -882,7 +882,7 @@ def upload_carousel_image():
         cur.execute("INSERT INTO homepage_carousel (image_url) VALUES (%s)", (cloud_url,))
     invalidate_cache("homepage_carousel")
     flash("Carousel image uploaded successfully!", "success")
-    return redirect(url_for("index"))
+    return redirect(url_for("index") + "?section=promotions")
 
 
 @admin_required("Only admin can manage carousel.")

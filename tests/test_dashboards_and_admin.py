@@ -80,6 +80,11 @@ def test_favorite_coach_toggle_and_notice_lifecycle(client, cleanup_phones, clea
 
 
 def test_public_info_and_seo_routes(client):
+    landing_html = client.get("/").get_data(as_text=True)
+    assert "carousel-item" in landing_html
+    assert "url('')" not in landing_html
+    if "gallery-item-card" in landing_html:
+        assert "https://res.cloudinary.com/" in landing_html or 'src="/static/images/' in landing_html
     for path in (
         "/about",
         "/about-swimming",

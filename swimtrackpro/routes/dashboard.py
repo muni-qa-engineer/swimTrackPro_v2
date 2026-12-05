@@ -8,6 +8,7 @@ from core.db import db_cursor
 from core.responses import get_payload
 from core.security import clean_phone
 from repositories import account_repo, booking_repo, notice_repo, trainer_repo
+from services.cloudinary_service import get_images_in_folder
 from services.dashboard_service import (
     get_admin_dashboard_data,
     get_all_packages,
@@ -20,9 +21,19 @@ from services.pricing_service import get_pricing_config_dict
 
 def _get_homepage_carousel():
     def _load():
-        with db_cursor() as cur:
+        with db_cursor(commit=True) as cur:
             cur.execute("SELECT id, image_url FROM homepage_carousel ORDER BY id ASC")
-            return [{"id": r[0], "image_url": r[1]} for r in cur.fetchall()]
+            rows = [
+                r for r in cur.fetchall()
+                if r[1] and ".onion/" not in r[1].lower()
+            ]
+            if not rows:
+                cloud_urls = get_images_in_folder("swimtrackpro/admin_carousel")
+                for url in cloud_urls:
+                    cur.execute("INSERT INTO homepage_carousel (image_url) VALUES (%s) RETURNING id", (url,))
+                    new_id = cur.fetchone()[0]
+                    rows.append((new_id, url))
+            return [{"id": r[0], "url": r[1], "image_url": r[1]} for r in rows]
 
     return get_cached("homepage_carousel", 60, _load)
 
