@@ -480,3 +480,55 @@ def test_landing_page_always_renders_swimmers_reviews_section(client, cleanup_ph
     assert "What Our Swimmers Say" in landing_with_review
     assert "Amazing doorstep swim coaching experience!" in landing_with_review
     assert "Reviewer" in landing_with_review
+
+
+def test_my_bookings_renders_desktop_tile_cards_and_modal(client, cleanup_phones):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from core.db import db_cursor
+
+    ist_now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+    future_date = (ist_now + timedelta(days=9)).strftime("%Y-%m-%d")
+    day_abbr = (ist_now + timedelta(days=9)).strftime("%a")
+
+    test_phone = "9990003322"
+    cleanup_phones.append(test_phone)
+    bid = "test-tile-modal-001"
+
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM bookings WHERE id = %s", (bid,))
+        cur.execute(
+            "INSERT INTO accounts (phone, owner_name, id_number) VALUES (%s, %s, %s) RETURNING id",
+            (test_phone, "TileOwner", "STP_TEST_TL"),
+        )
+        acc_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO students (account_id, student_name) VALUES (%s, %s) RETURNING id",
+            (acc_id, "TileSwimmer"),
+        )
+        stu_id = cur.fetchone()[0]
+        cur.execute(
+            """
+            INSERT INTO bookings (
+                id, booking_code, account_id, student_id, trainer_username,
+                package, selected_days, location_snapshot, start_date, end_date, session_time,
+                persons, fee, payment_status, lifecycle_status
+            ) VALUES (
+                %s, 'STP-TL-1', %s, %s, %s,
+                'Single', %s, 'Tile Pool, Hyderabad', %s::date, %s::date, '05:00 PM',
+                1, 750, 'paid', 'booked'
+            )
+            """,
+            (bid, acc_id, stu_id, SAMPLE_COACH_USERNAME, day_abbr, future_date, future_date),
+        )
+
+    with client.session_transaction() as sess:
+        sess["user_name"] = SAMPLE_COACH_USERNAME
+        sess["role"] = "trainer"
+        sess["trainer_username"] = SAMPLE_COACH_USERNAME
+
+    html = client.get("/my-bookings").get_data(as_text=True)
+    assert "booking-group-card-wrap" in html
+    assert "desktopGroupBookingsModal" in html
+    assert "desktop-tile-hint" in html
+    assert "@media (min-width: 992px)" in html

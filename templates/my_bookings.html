@@ -233,6 +233,105 @@
             -webkit-tap-highlight-color: transparent;
         }
     }
+
+    /* Desktop-only tile grid & modal preview */
+    .desktop-tile-hint {
+        display: none;
+    }
+
+    @media (min-width: 992px) {
+        #all-bookings-container {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1.1rem;
+            align-items: stretch;
+        }
+
+        #filter-empty-state {
+            grid-column: 1 / -1;
+        }
+
+        .booking-group-card-wrap {
+            margin-bottom: 0 !important;
+            height: 100%;
+        }
+
+        .booking-group-card-wrap > .glass-panel {
+            height: 100%;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            background: rgba(24, 24, 27, 0.72);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .booking-group-card-wrap > .glass-panel:hover {
+            transform: translateY(-3px);
+            border-color: rgba(6, 182, 212, 0.5) !important;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .booking-group-card-wrap .trainer-group-arrow {
+            display: none !important;
+        }
+
+        .booking-group-card-wrap .trainer-group-header {
+            display: flex !important;
+            flex-direction: column;
+            align-items: stretch !important;
+            justify-content: space-between;
+            gap: 0.9rem;
+            height: 100%;
+            border-bottom: none !important;
+            padding: 1.25rem 1.35rem !important;
+            background: rgba(255, 255, 255, 0.02) !important;
+        }
+
+        .booking-group-card-wrap .trainer-group-meta-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            width: 100%;
+        }
+
+        .booking-group-card-wrap .trainer-group-sub-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            width: 100%;
+            padding-top: 0.65rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .booking-group-card-wrap .trainer-group-sub-row .text-muted {
+            margin-left: 0 !important;
+        }
+
+        .booking-group-card-wrap .desktop-tile-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--color-primary);
+        }
+
+        .booking-group-card-wrap .trainer-group-body {
+            display: none !important;
+        }
+
+        #desktopGroupBookingsModalBody .bookings-cards-slider {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 1.25rem !important;
+        }
+
+        #desktopGroupBookingsModalBody .bookings-cards-slider.single-booking {
+            grid-template-columns: minmax(300px, 440px);
+            justify-content: center;
+        }
+    }
 </style>
 
 
@@ -549,15 +648,23 @@
         {% endif %}
     {% endfor %}
 
-    <div class="col-12 mb-4">
+    <div class="col-12 mb-4 booking-group-card-wrap">
         <div class="glass-panel" style="padding: 0; overflow: hidden; border-color: rgba(255,255,255,0.05);">
-            <div class="flex justify-between items-center trainer-group-header cursor-pointer" data-group-key="{{ group_key }}-{{ loop.index }}" style="background: rgba(255, 255, 255, 0.02); padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer;">
-                <div>
-                    <span class="trainer-group-arrow me-2" style="display: inline-block; width: 14px; font-size: 0.85rem; color: var(--color-primary); transition: transform 0.2s ease;">{% if loop.first %}▼{% else %}<i class="fa-solid fa-play"></i>{% endif %}</span>
-                    <strong style="font-size: 1.1rem;"><i class="fa-solid fa-user text-primary"></i> {{ group_name|title }}</strong>
-                    <span class="text-muted ms-3" style="font-size: 0.9rem;"><i class="fa-solid fa-phone"></i> {{ group_phone }}</span>
+            <div class="flex justify-between items-center trainer-group-header cursor-pointer" data-group-key="{{ group_key }}-{{ loop.index }}" data-group-name="{{ group_name|title|e }}" data-group-phone="{{ group_phone|e }}" style="background: rgba(255, 255, 255, 0.02); padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer;">
+                <div class="trainer-group-meta-row">
+                    <span class="trainer-group-title-wrap">
+                        <span class="trainer-group-arrow me-2" style="display: inline-block; width: 14px; font-size: 0.85rem; color: var(--color-primary); transition: transform 0.2s ease;">{% if loop.first %}▼{% else %}<i class="fa-solid fa-play"></i>{% endif %}</span>
+                        <strong style="font-size: 1.1rem;"><i class="fa-solid fa-user text-primary"></i> {{ group_name|title }}</strong>
+                    </span>
+                    <span class="badge badge-success group-booking-count-badge d-none d-lg-inline-flex">
+                        {{ group_items|length }} Booking{{ 's' if group_items|length > 1 else '' }}
+                    </span>
                 </div>
-                <span class="badge badge-success">
+                <div class="trainer-group-sub-row">
+                    <span class="text-muted ms-3" style="font-size: 0.9rem;"><i class="fa-solid fa-phone"></i> {{ group_phone }}</span>
+                    <span class="desktop-tile-hint">View <i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+                </div>
+                <span class="badge badge-success group-booking-count-badge-mobile d-lg-none">
                     {{ group_items|length }} Booking{{ 's' if group_items|length > 1 else '' }}
                 </span>
             </div>
@@ -795,6 +902,27 @@
     </div>
 </div>
 
+<!-- Desktop Group Bookings Modal -->
+<div class="modal fade" id="desktopGroupBookingsModal" tabindex="-1" aria-labelledby="desktopGroupBookingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2 flex-wrap" id="desktopGroupBookingsModalLabel">
+                    <i class="fa-solid fa-user text-primary"></i>
+                    <span id="desktopModalGroupName">Swimmer Bookings</span>
+                    <span id="desktopModalGroupPhone" class="text-muted fw-normal" style="font-size: 0.92rem;"></span>
+                    <span id="desktopModalGroupCount" class="badge badge-success ms-1"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="desktopGroupBookingsModalBody"></div>
+            <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.08);">
+                <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
@@ -861,18 +989,20 @@
                     emptyState.style.display = 'none';
                 }
                 
-                // Hide empty groups
-                document.querySelectorAll('.col-12.mb-4').forEach(groupContainer => {
-                    const grid = groupContainer.querySelector('.grid');
+                // Hide empty groups & keep tile count badges synced with active filter
+                document.querySelectorAll('.booking-group-card-wrap').forEach(groupContainer => {
+                    const grid = groupContainer._desktopSlider || groupContainer.querySelector('.grid');
                     if (grid) {
                         const visibleCards = grid.querySelectorAll('.booking-card:not([style*="display: none"])');
-                        const addCard = grid.querySelector('.border-dashed'); // Renew card
-                        
-                        // If there are no visible cards, hide the group
                         if (visibleCards.length === 0) {
                             groupContainer.style.display = 'none';
                         } else {
                             groupContainer.style.display = '';
+                            const countLabel = `${visibleCards.length} Booking${visibleCards.length > 1 ? 's' : ''}`;
+                            const desktopBadge = groupContainer.querySelector('.group-booking-count-badge');
+                            const mobileBadge = groupContainer.querySelector('.group-booking-count-badge-mobile');
+                            if (desktopBadge) desktopBadge.textContent = countLabel;
+                            if (mobileBadge) mobileBadge.textContent = countLabel;
                         }
                     }
                 });
@@ -948,14 +1078,66 @@
 
     initBookingSliders();
 
-    // Group header collapse & expand (for both Trainer & Guest roles)
+    // Desktop modal controller for tile cards (>= 992px)
+    const desktopModalEl = document.getElementById('desktopGroupBookingsModal');
+    const desktopModalBody = document.getElementById('desktopGroupBookingsModalBody');
+    let desktopModalObj = desktopModalEl ? new bootstrap.Modal(desktopModalEl) : null;
+    let activeDesktopGroupBody = null;
+    let activeDesktopSlider = null;
+
+    function restoreDesktopModalSlider() {
+        if (activeDesktopGroupBody && activeDesktopSlider) {
+            const wrap = activeDesktopGroupBody.closest('.booking-group-card-wrap');
+            if (wrap) delete wrap._desktopSlider;
+            activeDesktopGroupBody.insertBefore(activeDesktopSlider, activeDesktopGroupBody.firstChild);
+        }
+        activeDesktopGroupBody = null;
+        activeDesktopSlider = null;
+    }
+
+    if (desktopModalEl) {
+        desktopModalEl.addEventListener('hidden.bs.modal', restoreDesktopModalSlider);
+    }
+
+    window.closeDesktopBookingsModalIfOpen = function() {
+        if (desktopModalEl && desktopModalEl.classList.contains('show') && desktopModalObj) {
+            desktopModalObj.hide();
+        }
+    };
+
+    // Group header collapse & expand (desktop: opens modal; mobile: inline accordion)
     const headers = document.querySelectorAll('.trainer-group-header');
     headers.forEach(header => {
         header.addEventListener('click', function () {
-            const arrow = this.querySelector('.trainer-group-arrow');
             const currentBody = this.parentElement.querySelector('.trainer-group-body');
             if (!currentBody) return;
 
+            if (window.innerWidth >= 992 && desktopModalObj && desktopModalBody) {
+                restoreDesktopModalSlider();
+                const slider = currentBody.querySelector('.bookings-cards-slider');
+                if (!slider) return;
+
+                const wrap = this.closest('.booking-group-card-wrap');
+                if (wrap) wrap._desktopSlider = slider;
+                activeDesktopGroupBody = currentBody;
+                activeDesktopSlider = slider;
+
+                const nameEl = document.getElementById('desktopModalGroupName');
+                const phoneEl = document.getElementById('desktopModalGroupPhone');
+                const countEl = document.getElementById('desktopModalGroupCount');
+                const visibleCards = slider.querySelectorAll('.booking-card:not([style*="display: none"])').length;
+
+                if (nameEl) nameEl.textContent = this.dataset.groupName || 'Swimmer Bookings';
+                if (phoneEl) phoneEl.innerHTML = this.dataset.groupPhone ? `<i class="fa-solid fa-phone me-1"></i>${this.dataset.groupPhone}` : '';
+                if (countEl) countEl.textContent = `${visibleCards} Booking${visibleCards !== 1 ? 's' : ''}`;
+
+                desktopModalBody.innerHTML = '';
+                desktopModalBody.appendChild(slider);
+                desktopModalObj.show();
+                return;
+            }
+
+            const arrow = this.querySelector('.trainer-group-arrow');
             const isClosed = currentBody.style.display === 'none' || getComputedStyle(currentBody).display === 'none';
 
             // Close all other groups
@@ -981,7 +1163,7 @@
     });
 
     const savedGroup = sessionStorage.getItem('trainerOpenGroup');
-    if (savedGroup) {
+    if (savedGroup && window.innerWidth < 992) {
         const savedHeader = document.querySelector(`.trainer-group-header[data-group-key="${savedGroup}"]`);
         if (savedHeader) {
             document.querySelectorAll('.trainer-group-body').forEach(body => body.style.display = 'none');
@@ -1039,6 +1221,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.showPauseModal = function(bookingId, remainingClasses, pauseCount) {
+    if (typeof window.closeDesktopBookingsModalIfOpen === 'function') window.closeDesktopBookingsModalIfOpen();
     document.getElementById('pauseBookingId').value = bookingId;
     document.getElementById('pauseRemainingClasses').textContent = remainingClasses;
     
@@ -1102,6 +1285,7 @@ window.submitPauseForm = function(e) {
 };
 
 window.showResumeModal = function(bookingId) {
+    if (typeof window.closeDesktopBookingsModalIfOpen === 'function') window.closeDesktopBookingsModalIfOpen();
     document.getElementById('resumeBookingId').value = bookingId;
     resumeModalObj.show();
 };
@@ -1132,6 +1316,7 @@ window.submitResumeForm = function(e) {
 
 let forceActionModalObj = null;
 window.openForceActionModal = function(bookingId, studentName, actionType, currentClasses, currentFee) {
+    if (typeof window.closeDesktopBookingsModalIfOpen === 'function') window.closeDesktopBookingsModalIfOpen();
     if (!forceActionModalObj) {
         const el = document.getElementById('forceActionModal');
         if (el) {
@@ -1333,6 +1518,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.openRenewModal = function(bookingId, defaultStartDate, packageName, bookingTime) {
+    if (typeof window.closeDesktopBookingsModalIfOpen === 'function') window.closeDesktopBookingsModalIfOpen();
     if (packageName === 'Demo') {
         window.location.href = `/booking?renew_from=${bookingId}&package=Monthly`;
         return;
