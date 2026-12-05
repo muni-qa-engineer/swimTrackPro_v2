@@ -61,20 +61,15 @@ def _fmt_date(val):
     return str(val)[:10]
 
 
-def _legacy_status_label(payment_status, lifecycle_status):
+def _legacy_status_label(payment_status, lifecycle_status=None):
     ps = (payment_status or "").lower()
-    ls = (lifecycle_status or "").lower()
     if ps == "unconfirmed":
         return "unconfirmed"
-    if ls == "completed":
-        return "Completed"
     if ps == "paid":
         return "Paid"
     if ps == "pending_verification":
         return "Pending Verification"
-    if ps == "pay_later":
-        return "Pay Later"
-    return "Paid"
+    return "Not Paid"
 
 
 def _legacy_payment_request(payment_status):
@@ -329,7 +324,7 @@ def list_bookings_for_trainer(trainer_username):
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(
-            _BASE_JOIN_SQL + " WHERE LOWER(b.trainer_username) = LOWER(%s) ORDER BY b.start_date DESC",
+            _BASE_JOIN_SQL + " WHERE LOWER(b.trainer_username) = LOWER(%s) AND b.payment_status != 'unconfirmed' ORDER BY b.start_date DESC",
             ((trainer_username or "").strip(),),
         )
         return _hydrate_rows(cur, cur.fetchall())

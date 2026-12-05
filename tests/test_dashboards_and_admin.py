@@ -166,3 +166,138 @@ def test_notices_auto_delete_after_seven_days(client, cleanup_notices):
     with db_cursor() as cur:
         cur.execute("SELECT COUNT(*) FROM notices WHERE message = %s", (old_msg,))
         assert cur.fetchone()[0] == 0
+
+
+def test_completed_paid_booking_shows_paid_and_not_in_approvals(client, cleanup_phones):
+    from core.db import db_cursor
+    from repositories import booking_repo
+    from services.dashboard_service import get_trainer_dashboard_data
+
+    test_phone = "9990007788"
+    cleanup_phones.append(test_phone)
+    bid = "test-pc-booking-001"
+
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM bookings WHERE id = %s", (bid,))
+        cur.execute(
+            "INSERT INTO accounts (phone, owner_name, id_number) VALUES (%s, %s, %s) RETURNING id",
+            (test_phone, "Paid Completed Owner", "STP_TEST_PC"),
+        )
+        acc_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO students (account_id, student_name) VALUES (%s, %s) RETURNING id",
+            (acc_id, "Completed Swimmer"),
+        )
+        stu_id = cur.fetchone()[0]
+        cur.execute(
+            """
+            INSERT INTO bookings (
+                id, booking_code, account_id, student_id, trainer_username,
+                package, selected_days, location_snapshot, start_date, end_date, session_time,
+                persons, fee, payment_status, lifecycle_status, is_force_completed
+            ) VALUES (
+                %s, 'STP-PC-1', %s, %s, %s,
+                'Monthly', 'Sat,Sun', 'Test Pool, Hyderabad', CURRENT_DATE - INTERVAL '30 days', CURRENT_DATE - INTERVAL '1 day', '06:00 AM',
+                1, 4500, 'paid', 'completed', TRUE
+            )
+            """,
+            (bid, acc_id, stu_id, SAMPLE_COACH_USERNAME),
+        )
+
+    # 1. Repo label stays 'Paid' (never 'Completed')
+    b = booking_repo.get_booking_by_id(bid)
+    assert b["status"] == "Paid"
+    assert b["payment_status"] == "paid"
+    assert b["is_completed"] is True
+
+    # 2. Trainer dashboard excludes paid completed booking from pending_payments Approvals Needed
+    trainer_ctx = get_trainer_dashboard_data(SAMPLE_COACH_USERNAME)
+    pending_ids = {str(p["id"]) for p in trainer_ctx["pending_payments"]}
+    assert str(bid) not in pending_ids
+
+    # 3. /payments renders Paid (and never Completed) for this booking
+    with client.session_transaction() as sess:
+        sess["user_name"] = SAMPLE_COACH_USERNAME
+        sess["role"] = "trainer"
+        sess["trainer_username"] = SAMPLE_COACH_USERNAME
+    pay_html = client.get("/payments").get_data(as_text=True)
+    assert "Completed Swimmer" in pay_html
+    assert ">Paid<" in pay_html
+    assert ">Completed<" not in pay_html
+    LoginPage(client).logout()
+
+    # 4. Guest /my-bookings shows Paid (not Unpaid) and no Pay Now CTA
+    LoginPage(client).login_guest("Paid Completed Owner", test_phone)
+    mb_html = client.get("/my-bookings").get_data(as_text=True)
+    assert "Completed Swimmer" in mb_html
+    assert "💰 Paid" in mb_html
+    assert "Pay Now (₹4500)" not in mb_html
+
+
+def test_confirm_session_attendance_clears_pending_confirmation(client, cleanup_phones):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from core.db import db_cursor
+    from services.dashboard_service import _parse_date_tokens, get_trainer_dashboard_data
+
+    # Verify _parse_date_tokens handles comma-separated strings cleanly without char splitting
+    assert _parse_date_tokens("2026-12-05") == {"2026-12-05"}
+    assert _parse_date_tokens("2026-12-01, 2026-12-05") == {"2026-12-01", "2026-12-05"}
+
+    ist_now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+    if ist_now.hour < 2:
+        return  # Edge window right after midnight IST; helper unit assertion already ran
+
+    today_str = ist_now.strftime("%Y-%m-%d")
+    day_abbr = ist_now.strftime("%a")
+    past_start_time = (ist_now - timedelta(hours=2)).strftime("%I:00 %p")
+
+    test_phone = "9990008899"
+    cleanup_phones.append(test_phone)
+    bid = "test-at-booking-001"
+
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM bookings WHERE id = %s", (bid,))
+        cur.execute(
+            "INSERT INTO accounts (phone, owner_name, id_number) VALUES (%s, %s, %s) RETURNING id",
+            (test_phone, "Attend Owner", "STP_TEST_AT"),
+        )
+        acc_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO students (account_id, student_name) VALUES (%s, %s) RETURNING id",
+            (acc_id, "Attend Swimmer"),
+        )
+        stu_id = cur.fetchone()[0]
+        cur.execute(
+            """
+            INSERT INTO bookings (
+                id, booking_code, account_id, student_id, trainer_username,
+                package, selected_days, location_snapshot, start_date, end_date, session_time,
+                persons, fee, payment_status, lifecycle_status
+            ) VALUES (
+                %s, 'STP-AT-1', %s, %s, %s,
+                'Monthly', %s, 'Test Pool, Hyderabad', %s::date, (%s::date + INTERVAL '10 days'), %s,
+                1, 5000, 'paid', 'booked'
+            )
+            """,
+            (bid, acc_id, stu_id, SAMPLE_COACH_USERNAME, day_abbr, today_str, today_str, past_start_time),
+        )
+
+    with client.session_transaction() as sess:
+        sess["user_name"] = SAMPLE_COACH_USERNAME
+        sess["role"] = "trainer"
+        sess["trainer_username"] = SAMPLE_COACH_USERNAME
+
+    before = client.get("/api/coach/pending_confirmations").get_json()
+    assert any(str(p["booking_id"]) == bid for p in before["pending_confirmations"])
+
+    resp = client.post(
+        "/api/coach/confirm_session",
+        json={"booking_id": bid, "session_date": today_str, "status": "completed"},
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["success"] is True
+
+    after = client.get("/api/coach/pending_confirmations").get_json()
+    assert not any(str(p["booking_id"]) == bid for p in after["pending_confirmations"])
+    assert len(get_trainer_dashboard_data(SAMPLE_COACH_USERNAME)["pending_confirmations"]) == len(after["pending_confirmations"])

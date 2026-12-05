@@ -213,7 +213,16 @@ def confirm_coach_session():
                 attended_list.append(session_date)
                 attended_list.sort()
             new_attended = ",".join(attended_list)
-            cur.execute("UPDATE bookings SET attended_sessions = %s WHERE id = %s", (new_attended, booking_id))
+            cur.execute(
+                """
+                UPDATE bookings
+                SET attended_sessions = %s,
+                    lifecycle_status = CASE WHEN lifecycle_status = 'booked' THEN 'active' ELSE lifecycle_status END,
+                    last_status_change = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (new_attended, booking_id),
+            )
             msg = f"Marked {student_name}'s {session_date} session as Completed."
         else:
             if session_date in attended_list:

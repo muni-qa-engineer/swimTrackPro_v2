@@ -341,11 +341,12 @@
                                                 <strong>₹{{ b.fee }}</strong>
                                             </div>
                                             <div>
+                                                {% set pay_st = (b.payment_status or '')|lower %}
                                                 {% if b.package == 'Demo' or (b.fee or 0)|int == 0 %}
                                                     <span class="badge badge-success"><i class="fa-solid fa-gift me-1"></i> Free Demo</span>
-                                                {% elif b.status == 'Paid' %}
+                                                {% elif pay_st == 'paid' or (pay_st == '' and b.status == 'Paid') %}
                                                     <span class="badge badge-success">💰 Paid</span>
-                                                {% elif b.status == 'Pending' or b.status == 'Pending Verification' %}
+                                                {% elif pay_st == 'pending_verification' or b.status == 'Pending' or b.status == 'Pending Verification' %}
                                                     <span class="badge badge-warning">💰 Verification Pending</span>
                                                 {% else %}
                                                     <span class="badge badge-danger">💰 Unpaid</span>
@@ -479,7 +480,7 @@
                                                   </div>
                                                   {% endif %}
 
-                                                  {% if role != 'trainer' and b.status != 'Paid' and (b.fee or 0)|float > 0 %}
+                                                  {% if role != 'trainer' and (b.payment_status or '')|lower != 'paid' and b.status != 'Paid' and (b.fee or 0)|float > 0 %}
                                                   <a href="upi://pay?pa={{ upi_id }}&pn={{ account_holder_name|urlencode }}&tn=SwimTrackPro%20Payment" class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-1.5 ms-auto" style="font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.75rem; border-radius: var(--radius-sm); white-space: nowrap; text-decoration: none;">
                                                      <i class="fa-solid fa-credit-card"></i> Pay Now (₹{{ b.fee }})
                                                   </a>

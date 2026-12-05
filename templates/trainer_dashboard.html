@@ -913,6 +913,42 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     {% endif %}
 
+    function closeSessionNotification(bookingId, sessionDate) {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(reg => {
+                const tagPrefix = `session-${bookingId}-`;
+                reg.getNotifications().then(notifs => {
+                    notifs.forEach(n => {
+                        if (sessionDate ? n.tag === `session-${bookingId}-${sessionDate}` : (n.tag && n.tag.startsWith(tagPrefix))) {
+                            n.close();
+                        }
+                    });
+                }).catch(() => {});
+            }).catch(() => {});
+        }
+    }
+
+    function removePendingConfirmationCard(bookingId, sessionDate) {
+        const container = document.getElementById('pendingConfirmationsContainer');
+        const exactCard = sessionDate ? document.getElementById(`pending-card-${bookingId}-${sessionDate}`) : null;
+        const cards = exactCard
+            ? [exactCard]
+            : (container ? Array.from(container.querySelectorAll(`[id^="pending-card-${bookingId}-"]`)) : []);
+
+        cards.forEach(cardEl => {
+            cardEl.style.transition = 'all 0.4s ease';
+            cardEl.style.transform = 'scale(0.95)';
+            cardEl.style.opacity = '0';
+            setTimeout(() => {
+                cardEl.remove();
+                if (container && container.querySelectorAll('[id^="pending-card-"]').length === 0) {
+                    container.style.display = 'none';
+                }
+            }, 400);
+        });
+        closeSessionNotification(bookingId, sessionDate);
+    }
+
     // Coach Session Attendance Confirmation Function
     function confirmCoachSession(bookingId, sessionDate, status, studentName) {
         const cardEl = document.getElementById(`pending-card-${bookingId}-${sessionDate}`);
@@ -923,6 +959,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         fetch('/api/coach/confirm_session', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 booking_id: bookingId,
@@ -934,18 +971,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(data => {
             if (data.success) {
                 showNotificationToast(data.message, status === 'completed' ? 'success' : 'warning');
-                if (cardEl) {
-                    cardEl.style.transition = 'all 0.4s ease';
-                    cardEl.style.transform = 'scale(0.95)';
-                    cardEl.style.opacity = '0';
-                    setTimeout(() => {
-                        cardEl.remove();
-                        const container = document.getElementById('pendingConfirmationsContainer');
-                        if (container && container.querySelectorAll('[id^="pending-card-"]').length === 0) {
-                            container.style.display = 'none';
-                        }
-                    }, 400);
-                }
+                removePendingConfirmationCard(bookingId, sessionDate);
             } else {
                 alert(data.message || 'Error updating attendance.');
                 if (cardEl) {
@@ -1029,6 +1055,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Auto-check on page load
     document.addEventListener("DOMContentLoaded", function() {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', function(event) {
+                const msg = event.data || {};
+                if (msg.type === 'SESSION_CONFIRMED' && msg.booking_id) {
+                    if (msg.success) {
+                        removePendingConfirmationCard(msg.booking_id, msg.session_date);
+                        showNotificationToast(
+                            msg.message || 'Session attendance updated!',
+                            msg.status === 'completed' ? 'success' : 'warning'
+                        );
+                    }
+                }
+            });
+        }
+
         if ('Notification' in window && Notification.permission === 'granted') {
             const statusEl = document.getElementById('pwaNotifStatus');
             if (statusEl) {

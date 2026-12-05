@@ -124,6 +124,7 @@ self.addEventListener('notificationclick', (event) => {
     event.waitUntil(
       fetch('/api/coach/confirm_session', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           booking_id: bookingId,
@@ -131,13 +132,21 @@ self.addEventListener('notificationclick', (event) => {
           status: action
         })
       })
-      .then(() => clients.matchAll({ type: 'window', includeUncontrolled: true }))
-      .then((clientList) => {
+      .then((res) => res.json().catch(() => ({})))
+      .then(async (data) => {
+        const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
         for (const client of clientList) {
-          if ('focus' in client) {
-            client.postMessage({ type: 'SESSION_CONFIRMED', booking_id: bookingId, status: action });
-            return client.focus();
-          }
+          client.postMessage({
+            type: 'SESSION_CONFIRMED',
+            booking_id: bookingId,
+            session_date: sessionDate,
+            status: action,
+            success: Boolean(data && data.success),
+            message: (data && data.message) || ''
+          });
+        }
+        for (const client of clientList) {
+          if ('focus' in client) return client.focus();
         }
         if (clients.openWindow) return clients.openWindow('/');
       })

@@ -8,6 +8,16 @@ function escapePaymentHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function getCanonicalPaymentState(booking) {
+  const ps = String((booking && booking.payment_status) || '').trim().toLowerCase();
+  if (ps) return ps;
+  const legacy = String((booking && booking.status) || '').trim().toLowerCase();
+  if (legacy === 'paid') return 'paid';
+  if (legacy === 'pending' || legacy === 'pending verification') return 'pending_verification';
+  if (legacy === 'unconfirmed') return 'unconfirmed';
+  return 'not_paid';
+}
+
 function updatePaymentSummary() {
   const bookings = window.bookingsData || [];
 
@@ -16,13 +26,15 @@ function updatePaymentSummary() {
   let notPaidAmount = 0;
 
   bookings.forEach(booking => {
-    const amount = Number(booking.fee || 0);
-    const status = String(booking.status || '').trim().toLowerCase();
+    const ps = getCanonicalPaymentState(booking);
+    const ls = String((booking && booking.lifecycle_status) || '').trim().toLowerCase();
+    if (ps === 'unconfirmed' || ls === 'cancelled') return;
 
-    if (status === 'paid') {
+    const amount = Number(booking.fee || 0);
+    if (ps === 'paid') {
       paidAmount += amount;
     }
-    else if (status === 'pending' || status === 'pending verification') {
+    else if (ps === 'pending_verification') {
       pendingAmount += amount;
     }
     else {
@@ -72,11 +84,12 @@ function updatePaymentTable() {
     const owner = booking.owner || booking.created_by || '-';
     const swimmer = booking.student || '-';
     const packageName = booking.package || '-';
-    const status = booking.status || 'Not Paid';
+    const ps = getCanonicalPaymentState(booking);
     const amount = Number(booking.fee || 0).toLocaleString();
     const isTrainer = currentRole === 'trainer' || currentRole === 'admin';
-    const isPendingVerification = status === 'Pending Verification';
-    const isPaid = status === 'Paid';
+    const isPendingVerification = ps === 'pending_verification';
+    const isPaid = ps === 'paid';
+    const displayStatus = isPaid ? 'Paid' : (isPendingVerification ? 'Pending Verification' : 'Unpaid');
 
     return `
       <tr>
@@ -97,7 +110,7 @@ function updatePaymentTable() {
               </div>
             ` : `
               <span class="badge ${isPaid ? 'badge-success' : 'badge-danger'}">
-                ${status}
+                ${displayStatus}
               </span>
             `}
           ` : `
@@ -107,7 +120,7 @@ function updatePaymentTable() {
               <span class="badge badge-warning">Pending Verification</span>
             ` : `
               <select class="form-select form-select-sm payment-status-select" data-booking-id="${booking.id || ''}" style="background: rgba(0,0,0,0.4); color: white; border: 1px solid rgba(255,255,255,0.1); width: 150px; font-size: 0.8rem;">
-                <option value="Not Paid" ${status === 'Not Paid' ? 'selected' : ''}>Not Paid</option>
+                <option value="Not Paid" selected>Unpaid</option>
                 <option value="Paid">Mark as Paid</option>
               </select>
             `}
@@ -116,7 +129,7 @@ function updatePaymentTable() {
         <td>₹${amount}</td>
         <td>
           ${isTrainer ? `
-            ${isPendingVerification ? 'Awaiting Decision' : 'Verified'}
+            ${isPendingVerification ? 'Awaiting Decision' : (isPaid ? 'Verified' : 'Unpaid')}
           ` : `
             ${isPaid ? `
               <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Verified</span>
@@ -358,7 +371,8 @@ function downloadPaymentRecordsCSV() {
       const owner = (b.owner || b.created_by || '-').replace(/"/g, '""');
       const swimmer = (b.student || '-').replace(/"/g, '""');
       const pkg = (b.package || '-').replace(/"/g, '""');
-      const status = (b.status || 'Not Paid').replace(/"/g, '""');
+      const ps = getCanonicalPaymentState(b);
+      const status = (ps === 'paid' ? 'Paid' : (ps === 'pending_verification' ? 'Pending Verification' : 'Unpaid')).replace(/"/g, '""');
       const fee = Number(b.fee || 0);
       rows.push(`"${sNo}","${owner}","${swimmer}","${pkg}","${status}","${fee}"`);
     });

@@ -272,9 +272,12 @@
                                     <td>{{ b.student or '-' }}</td>
                                     <td>{{ b.package or '-' }}</td>
                                     <td>
+                                        {% set ps = (b.payment_status or '')|lower %}
                                         {% set b_status = b.status or 'Not Paid' %}
+                                        {% set is_paid_row = (ps == 'paid') or (ps == '' and b_status == 'Paid') %}
+                                        {% set is_pending_verif = (ps == 'pending_verification') or (b_status == 'Pending Verification') %}
                                         {% if role in ['trainer', 'admin'] %}
-                                            {% if b_status == 'Pending Verification' %}
+                                            {% if is_pending_verif %}
                                                 <div class="flex gap-2">
                                                     <button type="button" class="btn btn-primary btn-sm payment-status-action-btn" data-booking-id="{{ b.id }}" data-status="Paid" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: var(--radius-sm);">
                                                         <i class="fa-solid fa-circle-check"></i> Verify
@@ -283,17 +286,19 @@
                                                         <i class="fa-solid fa-circle-xmark"></i> Reject
                                                     </button>
                                                 </div>
+                                            {% elif is_paid_row %}
+                                                <span class="badge badge-success">Paid</span>
                                             {% else %}
-                                                <span class="badge {{ 'badge-success' if b_status == 'Paid' else 'badge-danger' }}">{{ b_status }}</span>
+                                                <span class="badge badge-danger">Unpaid</span>
                                             {% endif %}
                                         {% else %}
-                                            {% if b_status == 'Paid' %}
+                                            {% if is_paid_row %}
                                                 <span class="badge badge-success">Paid</span>
-                                            {% elif b_status == 'Pending Verification' %}
+                                            {% elif is_pending_verif %}
                                                 <span class="badge badge-warning">Pending Verification</span>
                                             {% else %}
                                                 <select class="form-select form-select-sm payment-status-select" data-booking-id="{{ b.id }}" style="background: rgba(0,0,0,0.4); color: white; border: 1px solid rgba(255,255,255,0.1); width: 150px; font-size: 0.8rem;">
-                                                    <option value="Not Paid" {{ 'selected' if b_status == 'Not Paid' else '' }}>Not Paid</option>
+                                                    <option value="Not Paid" selected>Unpaid</option>
                                                     <option value="Paid">Mark as Paid</option>
                                                 </select>
                                             {% endif %}
@@ -302,11 +307,11 @@
                                     <td>₹{{ "{:,}".format(b.fee|int if b.fee else 0) }}</td>
                                     <td>
                                         {% if role in ['trainer', 'admin'] %}
-                                            {{ 'Awaiting Decision' if b_status == 'Pending Verification' else 'Verified' }}
+                                            {{ 'Awaiting Decision' if is_pending_verif else ('Verified' if is_paid_row else 'Unpaid') }}
                                         {% else %}
-                                            {% if b_status == 'Paid' %}
+                                            {% if is_paid_row %}
                                                 <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Verified</span>
-                                            {% elif b_status == 'Pending Verification' %}
+                                            {% elif is_pending_verif %}
                                                 <span class="badge badge-warning"><i class="fa-solid fa-hourglass-half"></i> Pending</span>
                                             {% else %}
                                                 <a href="upi://pay?pa={{ upi_id }}&pn={{ account_holder_name|urlencode }}&am={{ b.fee|default(0) }}&cu=INR&tn=SwimTrackPro%20Payment" class="btn btn-primary btn-sm" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="Open UPI App">
@@ -355,7 +360,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="{{ url_for('static', filename='common.js') }}"></script>
-<script src="{{ url_for('static', filename='payment_core.js') }}?v=20261121_06"></script>
+<script src="{{ url_for('static', filename='payment_core.js') }}?v=20261205_01"></script>
 <script>
 // Standalone Download & Event Binding in page for guaranteed reliability
 window.downloadPaymentRecordsCSV = function() {

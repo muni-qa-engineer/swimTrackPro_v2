@@ -288,6 +288,14 @@ def get_all_packages():
     return pkg_dict
 
 
+def _parse_date_tokens(val):
+    if not val:
+        return set()
+    if isinstance(val, str):
+        return {d.strip() for d in val.split(',') if d.strip()}
+    return {str(d).strip() for d in val if str(d).strip()}
+
+
 def get_trainer_dashboard_data(trainer_username, data=None):
     """Fetch and process data specifically for the Trainer dashboard."""
     if data is None:
@@ -319,7 +327,11 @@ def get_trainer_dashboard_data(trainer_username, data=None):
     # Custom Trainer Metrics
     # 1. Pending Approvals
     pending_pauses = [b for b in user_bookings if b.get('pause_status') == 'Approval Pending']
-    pending_payments = [b for b in user_bookings if str(b.get('status', '')).lower() != 'paid']
+    pending_payments = [
+        b for b in user_bookings
+        if (b.get('payment_status') or '').lower() in ('pending_verification', 'pay_later', 'not_paid')
+        and (b.get('lifecycle_status') or '').lower() != 'cancelled'
+    ]
     
     # 2. Earnings and Trends (Monthly)
     ist_now = datetime.now(ZoneInfo('Asia/Kolkata'))
@@ -332,9 +344,11 @@ def get_trainer_dashboard_data(trainer_username, data=None):
     earnings_by_month = {}
     earnings_by_year = {}
     for b in user_bookings:
+        ps = str(b.get('payment_status', '')).lower()
         status = str(b.get('status', '')).lower()
+        is_paid = ps == 'paid' or status == 'paid'
         fee = int(b.get('fee', 0) or 0)
-        if status == 'paid':
+        if is_paid:
             total_earnings += fee
             
         start_date_str = (b.get('start_date') or b.get('created_at') or '').strip().split('T')[0].split(' ')[0]
@@ -342,11 +356,11 @@ def get_trainer_dashboard_data(trainer_username, data=None):
             try:
                 dt = datetime.strptime(start_date_str, '%Y-%m-%d')
                 if dt.year == current_year:
-                    if status == 'paid':
+                    if is_paid:
                         monthly_earnings[dt.month - 1] += fee
                     monthly_bookings[dt.month - 1] += 1
                 
-                if status == 'paid':
+                if is_paid:
                     ym_key = dt.strftime('%Y-%m')
                     y_key = str(dt.year)
                     earnings_by_month[ym_key] = earnings_by_month.get(ym_key, 0) + fee
@@ -420,8 +434,8 @@ def get_trainer_dashboard_data(trainer_username, data=None):
 
         calendar_dates = b.get('calendar_dates', [])
         b_time = (b.get('time') or '06:00 AM').strip()
-        attended_sessions = set(b.get('attended_sessions', []))
-        skipped_dates = set(b.get('skipped_dates', []))
+        attended_sessions = _parse_date_tokens(b.get('attended_sessions'))
+        skipped_dates = _parse_date_tokens(b.get('skipped_dates'))
 
         # Only check today's scheduled sessions on active packages
         if today_str in calendar_dates:
