@@ -216,20 +216,22 @@
                     </div>
                 </div>
 
-                <h3 class="font-display mt-5 mb-4" style="font-size: 1.4rem; color: var(--color-primary);">Pool Location</h3>
+                {% from 'components/_macros.html' import doorstep_badge, saved_location_pills %}
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-5 mb-4">
+                    <h3 class="font-display mb-0" style="font-size: 1.4rem; color: var(--color-primary);">Pool Location</h3>
+                    {{ doorstep_badge() }}
+                </div>
                 
                 <div class="form-group mb-4" style="position: relative;">
                     <label class="form-label">Pool Location <span class="text-danger">*</span></label>
                     <div style="display: flex; gap: 0.5rem;">
-                        {% from 'components/_macros.html' import doorstep_badge, saved_location_pills %}
-                        <div class="mb-2">{{ doorstep_badge() }}</div>
                         <input type="text" name="location" id="locationInput" class="form-control" placeholder="e.g. My Home Apartment / Society Pool, Gachibowli" autocomplete="off" required style="flex: 1;">
-                        {{ saved_location_pills(saved_locations|default([]), '#locationInput') }}
                         <button type="button" id="locateBtn" class="btn btn-outline" style="border-radius: var(--radius-sm); border-color: rgba(255,255,255,0.1); color: var(--color-primary); font-size: 0.85rem; font-weight: 600; padding: 0.6rem 1rem; white-space: nowrap; display: flex; align-items: center; gap: 0.35rem;" title="Detect Current Location">
                             <i class="fa-solid fa-location-crosshairs"></i> <span>Detect</span>
                         </button>
                     </div>
                     <div class="custom-autocomplete-list" id="locationAutoList"></div>
+                    {{ saved_location_pills(saved_locations|default([]), '#locationInput') }}
                     <small class="text-muted mt-1 d-block" style="font-size: 0.78rem;">Society, apartment, or pool address. Use Detect to auto-fill.</small>
                 </div>
                 
@@ -273,8 +275,8 @@
 
                     <div class="form-group">
                         <label for="bookingPhoneInput" class="form-label">Contact Number <span class="text-danger">*</span></label>
-                        <input type="tel" id="bookingPhoneInput" name="phone" class="form-control" placeholder="10-digit mobile number" value="{{ session.get('phone', '') }}" maxlength="10" required autocomplete="tel">
-                        {% if not session.get('phone') %}
+                        <input type="tel" id="bookingPhoneInput" name="phone" class="form-control" placeholder="10-digit mobile number" value="{{ session.get('phone') or session.get('guest_phone') or '' }}" maxlength="10" required autocomplete="tel">
+                        {% if not (session.get('phone') or session.get('guest_phone')) %}
                         <small class="text-muted" style="font-size: 0.75rem;">Your account will be auto-created with this number.</small>
                         {% endif %}
                         <div id="bookingPhoneStatus" class="d-none mt-1" style="font-size: 0.78rem;"></div>
@@ -407,7 +409,7 @@
 </script>
 <script src="{{ url_for('static', filename='js/pricingEngine.js') }}?v=20261123_custom_v5"></script>
 <script src="{{ url_for('static', filename='common.js') }}?v=20261123_custom_v5"></script>
-<script src="{{ url_for('static', filename='booking.js') }}?v=20261123_custom_v5"></script>
+<script src="{{ url_for('static', filename='booking.js') }}?v=20261205_v2"></script>
 <script>
     // Copy filters, details visibility controllers
     document.addEventListener('DOMContentLoaded', function() {
@@ -450,7 +452,7 @@
                 startDateInput.max = maxDateStr;
                 if (endDateContainer) endDateContainer.style.display = 'none';
                 if (endDateInput && startDateInput.value) endDateInput.value = startDateInput.value;
-            } else if (packageSelect.value === 'Monthly' || packageSelect.value.includes('Months') || packageSelect.value.includes('Year')) {
+            } else if (['Monthly', '3_months', '6_months', '9_months', '12_months'].includes(packageSelect.value) || packageSelect.value.includes('Months') || packageSelect.value.includes('Year')) {
                 startDateInput.min = todayStr;
                 startDateInput.removeAttribute('max');
                 if (endDateContainer) endDateContainer.style.display = 'block';
@@ -462,10 +464,10 @@
                         let sd = new Date(startDateInput.value);
                         // Auto calculate month duration based on package value if possible, else default to 1 month
                         let monthsToAdd = 1;
-                        if (packageSelect.value === '3 Months') monthsToAdd = 3;
-                        if (packageSelect.value === '6 Months') monthsToAdd = 6;
-                        if (packageSelect.value === '9 Months') monthsToAdd = 9;
-                        if (packageSelect.value === '1 Year') monthsToAdd = 12;
+                        if (packageSelect.value === '3_months' || packageSelect.value === '3 Months') monthsToAdd = 3;
+                        if (packageSelect.value === '6_months' || packageSelect.value === '6 Months') monthsToAdd = 6;
+                        if (packageSelect.value === '9_months' || packageSelect.value === '9 Months') monthsToAdd = 9;
+                        if (packageSelect.value === '12_months' || packageSelect.value === '1 Year') monthsToAdd = 12;
                         
                         sd.setMonth(sd.getMonth() + monthsToAdd);
                         endDateInput.value = toLocalDateString(sd);
@@ -856,7 +858,8 @@
         const bookingForm = document.getElementById('bookingForm');
         if (bookingForm) {
             bookingForm.addEventListener('submit', function(e) {
-                const selectedTrainer = hiddenTrainerInput ? hiddenTrainerInput.value : '';
+                const coachSelect = document.getElementById('coachSelect');
+                const selectedTrainer = (coachSelect && coachSelect.value) || (hiddenTrainerInput ? hiddenTrainerInput.value : '');
                 if (!selectedTrainer) {
                     e.preventDefault();
                     e.stopImmediatePropagation();

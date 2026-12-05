@@ -709,7 +709,7 @@ function resetBookingForm() {
   generateTimeSlots();
 }
 
-if (swimmerAddForm && swimmerNameInput) {
+if (typeof swimmerAddForm !== 'undefined' && typeof swimmerNameInput !== 'undefined' && swimmerAddForm && swimmerNameInput) {
   swimmerAddForm.addEventListener('submit', () => {
     localStorage.setItem('activeSwimmer', swimmerNameInput.value.trim());
     localStorage.setItem('activeTab', 'book_slot');
