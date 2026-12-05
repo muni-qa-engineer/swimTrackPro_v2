@@ -29,7 +29,7 @@ class Config:
     ADMIN_USERNAME = _get("ADMIN_USERNAME", "admin")
     ADMIN_PASSWORD = _get("ADMIN_PASSWORD", "password")
 
-    PERMANENT_SESSION_DAYS = 90
+    PERMANENT_SESSION_DAYS = int(_get("PERMANENT_SESSION_DAYS", 5))  # 120 hours sliding inactivity window
     SESSION_COOKIE_NAME = "swimtrackpro_session"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

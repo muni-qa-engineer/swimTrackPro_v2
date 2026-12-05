@@ -236,6 +236,7 @@ def notices_collection():
             "INSERT INTO notices (author_type, author_name, author_id, message) VALUES (%s, %s, %s, %s)",
             (author_type, author_name, author_id, message),
         )
+    notice_repo.purge_expired_notices()
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
         return jsonify({"success": True, "message": "Notice posted."})

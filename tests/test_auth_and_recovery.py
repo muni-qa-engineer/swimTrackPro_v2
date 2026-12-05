@@ -109,3 +109,36 @@ def test_guest_phone_status_and_otp_recovery_flow(client, cleanup_phones):
         assert v_json["email_saved_new"] is True
         assert v_json["login_details"]["phone"] == test_phone
         assert v_json["login_details"]["email"] == "test_stp_v2_rec@example.com"
+
+
+def test_sliding_five_day_inactivity_session_expiry(client, cleanup_phones):
+    import time
+    from core.config import Config
+
+    assert Config.PERMANENT_SESSION_DAYS == 5
+    test_phone = "9990008899"
+    cleanup_phones.append(test_phone)
+
+    login = LoginPage(client)
+    login.login_guest("Idle Tester", test_phone)
+
+    # 1. Activity after 4 days (< 5 days): session survives & refreshes last_activity
+    four_days_ago = int(time.time()) - (4 * 86400)
+    with client.session_transaction() as sess:
+        sess["last_activity"] = four_days_ago
+    assert client.get("/booking").status_code == 200
+    with client.session_transaction() as sess:
+        assert sess.get("user_name")
+        assert int(sess["last_activity"]) > four_days_ago + 3600
+
+    # 2. No activity for 6 days (>= 5 days / 120 hours): session expires cleanly
+    six_days_ago = int(time.time()) - (6 * 86400)
+    with client.session_transaction() as sess:
+        sess["last_activity"] = six_days_ago
+
+    expired_api = client.get("/api/v1/notices")
+    assert expired_api.status_code == 401
+    assert "inactivity" in expired_api.get_json()["error"].lower()
+
+    # Subsequent protected HTML route requires fresh login
+    assert client.get("/booking").status_code == 302

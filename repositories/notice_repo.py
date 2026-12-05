@@ -1,8 +1,33 @@
 """Repository for cached settings, pricing plans, promotions, notices, gallery, and OTPs."""
 
 import json
+import time
 from core.cache import get_cached, invalidate_cache
 from core.db import get_db
+
+NOTICE_RETENTION_DAYS = 7
+_PURGE_COOLDOWN_SECONDS = 3600
+_LAST_NOTICE_PURGE_AT = 0.0
+
+
+def purge_expired_notices(force=False):
+    """Auto-delete Admin/Trainer notices older than 7 days (throttled once per hour)."""
+    global _LAST_NOTICE_PURGE_AT
+    now = time.monotonic()
+    if not force and (now - _LAST_NOTICE_PURGE_AT) < _PURGE_COOLDOWN_SECONDS:
+        return 0
+    _LAST_NOTICE_PURGE_AT = now
+    try:
+        conn = get_db()
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM notices WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '7 days'"
+            )
+            deleted = cur.rowcount or 0
+            conn.commit()
+        return deleted
+    except Exception:
+        return 0
 
 
 def get_app_setting(key, default=""):
@@ -140,12 +165,16 @@ def get_published_gallery_photos(limit=40):
 def get_notices_for_user(role, identifier, trainer_usernames=None):
     if not role or not identifier:
         return {"unread_notices_count": 0, "all_notices": []}
+    purge_expired_notices()
     conn = get_db()
     notices = []
     unread_count = 0
     with conn.cursor() as cur:
         if role == "admin":
-            cur.execute("SELECT id, author_type, author_name, message, created_at, author_id FROM notices ORDER BY created_at DESC")
+            cur.execute(
+                "SELECT id, author_type, author_name, message, created_at, author_id FROM notices "
+                "WHERE created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days' ORDER BY created_at DESC"
+            )
             for r in cur.fetchall():
                 notices.append({
                     "id": r[0], "author_type": r[1], "author_name": r[2],
@@ -157,7 +186,8 @@ def get_notices_for_user(role, identifier, trainer_usernames=None):
                 SELECT n.id, n.author_type, n.author_name, n.message, n.created_at, nr.id, n.author_id, nr.is_dismissed
                 FROM notices n
                 LEFT JOIN notice_reads nr ON nr.notice_id = n.id AND nr.user_type = 'trainer' AND nr.user_id = %s
-                WHERE n.author_type = 'admin' OR (n.author_type = 'trainer' AND LOWER(n.author_id) = LOWER(%s))
+                WHERE n.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
+                  AND (n.author_type = 'admin' OR (n.author_type = 'trainer' AND LOWER(n.author_id) = LOWER(%s)))
                 ORDER BY n.created_at DESC
                 """,
                 (identifier, identifier),
@@ -180,7 +210,8 @@ def get_notices_for_user(role, identifier, trainer_usernames=None):
                     SELECT n.id, n.author_type, n.author_name, n.message, n.created_at, nr.id, n.author_id, nr.is_dismissed
                     FROM notices n
                     LEFT JOIN notice_reads nr ON nr.notice_id = n.id AND nr.user_type = 'student' AND nr.user_id = %s
-                    WHERE n.author_type = 'admin' OR (n.author_type = 'trainer' AND LOWER(n.author_id) = ANY(%s))
+                    WHERE n.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
+                      AND (n.author_type = 'admin' OR (n.author_type = 'trainer' AND LOWER(n.author_id) = ANY(%s)))
                     ORDER BY n.created_at DESC
                     """,
                     (identifier, trainers_arr),
@@ -191,7 +222,8 @@ def get_notices_for_user(role, identifier, trainer_usernames=None):
                     SELECT n.id, n.author_type, n.author_name, n.message, n.created_at, nr.id, n.author_id, nr.is_dismissed
                     FROM notices n
                     LEFT JOIN notice_reads nr ON nr.notice_id = n.id AND nr.user_type = 'student' AND nr.user_id = %s
-                    WHERE n.author_type = 'admin' OR n.author_type = 'trainer'
+                    WHERE n.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
+                      AND (n.author_type = 'admin' OR n.author_type = 'trainer')
                     ORDER BY n.created_at DESC
                     """,
                     (identifier,),

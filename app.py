@@ -2,7 +2,8 @@
 
 from datetime import timedelta
 import os
-from flask import Flask, jsonify, redirect, request, session, url_for
+import time
+from flask import Flask, flash, jsonify, redirect, request, session, url_for
 
 from core.config import Config
 from core.db import get_compat_pg_connection, release_request_db
@@ -25,6 +26,7 @@ def create_app():
     application = Flask(__name__)
     application.secret_key = Config.SECRET_KEY
     application.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=Config.PERMANENT_SESSION_DAYS)
+    application.config["SESSION_REFRESH_EACH_REQUEST"] = True
     application.config["SESSION_COOKIE_NAME"] = Config.SESSION_COOKIE_NAME
     application.config["SESSION_COOKIE_HTTPONLY"] = Config.SESSION_COOKIE_HTTPONLY
     application.config["SESSION_COOKIE_SAMESITE"] = Config.SESSION_COOKIE_SAMESITE
@@ -38,6 +40,32 @@ def create_app():
 
     configure_runtime(get_pg_connection=get_compat_pg_connection)
     application.teardown_appcontext(release_request_db)
+
+    @application.before_request
+    def enforce_sliding_inactivity_session():
+        """Expire authenticated sessions after 5 days (120h) of inactivity; slide window on activity."""
+        if request.path.startswith("/static/") or request.path in ("/healthz", "/api/v1/health", "/service-worker.js", "/favicon.ico"):
+            return None
+        if "user_name" not in session:
+            return None
+
+        now_ts = int(time.time())
+        idle_limit = max(int(Config.PERMANENT_SESSION_DAYS), 1) * 86400
+        last_act = session.get("last_activity")
+        if last_act is not None:
+            try:
+                if (now_ts - int(last_act)) >= idle_limit:
+                    session.clear()
+                    if request.path.startswith("/api/") or request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return jsonify({"success": False, "error": "Session expired due to inactivity. Please log in again."}), 401
+                    flash("Your session expired after 5 days of inactivity. Please log in again.", "warning")
+                    return None
+            except (TypeError, ValueError):
+                pass
+
+        if last_act is None or (now_ts - int(last_act)) >= 60:
+            session["last_activity"] = now_ts
+        return None
 
     @application.context_processor
     def inject_global_context():

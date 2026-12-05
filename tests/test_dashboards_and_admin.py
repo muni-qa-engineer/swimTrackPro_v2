@@ -121,3 +121,35 @@ def test_welcome_greeting_first_time_vs_returning_only_on_login(client, cleanup_
     revisit_2 = client.get("/").get_data(as_text=True)
     assert 'id="welcomeToastReturning"' not in revisit_2
     assert "Welcome back" not in revisit_2
+
+
+def test_notices_auto_delete_after_seven_days(client, cleanup_notices):
+    from core.db import db_cursor
+    from repositories import notice_repo
+
+    old_msg = "STP_V2_EXPIRED_NOTICE_8D"
+    fresh_msg = "STP_V2_FRESH_NOTICE_TODAY"
+    cleanup_notices.extend([old_msg, fresh_msg])
+
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO notices (author_type, author_name, author_id, message, created_at) "
+            "VALUES ('admin', 'Academy Admin', 'admin', %s, CURRENT_TIMESTAMP - INTERVAL '8 days')",
+            (old_msg,),
+        )
+        cur.execute(
+            "INSERT INTO notices (author_type, author_name, author_id, message, created_at) "
+            "VALUES ('admin', 'Academy Admin', 'admin', %s, CURRENT_TIMESTAMP)",
+            (fresh_msg,),
+        )
+
+    LoginPage(client).login_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
+    notice_repo.purge_expired_notices(force=True)
+    data = client.get("/api/v1/notices").get_json()
+    messages = [n["message"] for n in data["all_notices"]]
+    assert fresh_msg in messages
+    assert old_msg not in messages
+
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM notices WHERE message = %s", (old_msg,))
+        assert cur.fetchone()[0] == 0

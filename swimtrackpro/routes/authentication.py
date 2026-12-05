@@ -3,6 +3,7 @@
 import base64
 from datetime import datetime, timedelta, timezone
 import random
+import time
 from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
 from core.cache import invalidate_cache
@@ -113,6 +114,7 @@ def login():
                         session["id_number"] = id_number or ""
                         session["show_welcome_toast"] = True
                         session["welcome_is_first_login"] = (prior_logins == 0)
+                        session["last_activity"] = int(time.time())
                         _log_login_audit("trainer", t_user)
                         return redirect(url_for("index"))
         except Exception as db_err:
@@ -146,6 +148,7 @@ def login():
             session["id_number"] = "STPA0001"
             session["show_welcome_toast"] = True
             session["welcome_is_first_login"] = (prior_admin_logins == 0)
+            session["last_activity"] = int(time.time())
             _log_login_audit("admin", username)
             return redirect(url_for("index"))
 
@@ -215,6 +218,7 @@ def login():
     )
     session["show_welcome_toast"] = True
     session["welcome_is_first_login"] = is_first_guest
+    session["last_activity"] = int(time.time())
     return redirect(url_for("index"))
 
 
