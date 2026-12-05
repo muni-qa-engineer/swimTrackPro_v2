@@ -87,3 +87,37 @@ def test_public_info_and_seo_routes(client):
         "/sitemap.xml",
     ):
         assert client.get(path).status_code == 200
+
+
+def test_welcome_greeting_first_time_vs_returning_only_on_login(client, cleanup_phones):
+    test_phone = "9990006677"
+    cleanup_phones.append(test_phone)
+    login = LoginPage(client)
+
+    # 1. First-time login shows "Welcome ..." once
+    login.login_guest("Greet Tester", test_phone)
+    first_dash = client.get("/").get_data(as_text=True)
+    assert "Welcome Greet Tester!" in first_dash
+    assert 'id="welcomeModalFTUE"' in first_dash
+
+    # 2. Navigating to another page and returning to dashboard never re-shows greeting
+    assert client.get("/booking").status_code == 200
+    revisit_1 = client.get("/").get_data(as_text=True)
+    assert 'id="welcomeModalFTUE"' not in revisit_1
+    assert 'id="welcomeToastReturning"' not in revisit_1
+    assert "Welcome back" not in revisit_1
+
+    # 3. Logging out and logging in again as existing user shows "Welcome back, ..."
+    login.logout()
+    login.login_guest("Greet Tester", test_phone)
+    return_dash = client.get("/").get_data(as_text=True)
+    assert 'id="welcomeToastReturning"' in return_dash
+    assert "Welcome back, Greet Tester!" in return_dash
+    assert "Ready for your next swim session?" in return_dash
+    assert 'id="welcomeModalFTUE"' not in return_dash
+
+    # 4. Navigating to /my-bookings and returning to / never re-shows "Welcome back"
+    assert client.get("/my-bookings").status_code == 200
+    revisit_2 = client.get("/").get_data(as_text=True)
+    assert 'id="welcomeToastReturning"' not in revisit_2
+    assert "Welcome back" not in revisit_2

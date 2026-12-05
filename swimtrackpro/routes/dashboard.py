@@ -63,16 +63,49 @@ def index():
 
     booking_repo.auto_resume_expired_pauses()
 
+    # One-time server-driven greeting flag set exclusively by POST /login
+    show_welcome = bool(session.pop("show_welcome_toast", False))
+    is_first_login = bool(session.pop("welcome_is_first_login", False)) if show_welcome else False
+    display_name = (current_user or ("Coach" if role == "trainer" else "Swimmer")).strip().title()
+
+    if role == "trainer":
+        welcome_title = f"Welcome Coach {display_name}! 👋" if is_first_login else f"Welcome back, Coach {display_name}! 😊👋"
+        welcome_subtitle = (
+            "Take a quick 1-minute tour of your dashboard and menu."
+            if is_first_login
+            else "Ready for today's coaching sessions?"
+        )
+    elif role == "admin":
+        welcome_title = f"Welcome {display_name}! 👋" if is_first_login else f"Welcome back, {display_name}! 😊👋"
+        welcome_subtitle = "Super Admin Portal • Academy Operations"
+    else:
+        welcome_title = f"Welcome {display_name}! 👋" if is_first_login else f"Welcome back, {display_name}! 😊👋"
+        welcome_subtitle = (
+            "Take a quick 1-minute tour of your dashboard and menu."
+            if is_first_login
+            else "Ready for your next swim session?"
+        )
+
     if role == "admin":
         context = get_admin_dashboard_data(current_user)
         context.setdefault("tour_completed", True)
         context.setdefault("login_count", 1)
+        context["show_welcome"] = show_welcome
+        context["is_first_login"] = is_first_login
+        context["welcome_title"] = welcome_title
+        context["welcome_subtitle"] = welcome_subtitle
+        context["welcome_text"] = welcome_title
         return render_template("admin_dashboard.html", **context)
 
     if role == "trainer":
         context = get_trainer_dashboard_data(trainer_user)
         context.setdefault("tour_completed", True)
         context.setdefault("login_count", 1)
+        context["show_welcome"] = show_welcome
+        context["is_first_login"] = is_first_login
+        context["welcome_title"] = welcome_title
+        context["welcome_subtitle"] = welcome_subtitle
+        context["welcome_text"] = welcome_title
         return render_template("trainer_dashboard.html", **context)
 
     context = get_guest_dashboard_data(current_user, current_phone)
@@ -85,6 +118,11 @@ def index():
         context.setdefault("tour_completed", False)
         context.setdefault("login_count", 1)
         context.setdefault("previous_login", "")
+    context["show_welcome"] = show_welcome
+    context["is_first_login"] = is_first_login
+    context["welcome_title"] = welcome_title
+    context["welcome_subtitle"] = welcome_subtitle
+    context["welcome_text"] = welcome_title
     return render_template("guest_dashboard.html", **context)
 
 

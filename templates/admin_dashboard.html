@@ -234,6 +234,30 @@
     
     <!-- Main Content Panel -->
     <main class="admin-main animate-fade-in" style="flex: 1; padding: 2rem; min-width: 0;">
+        {% if show_welcome %}
+        <div id="welcomeToastReturning" onclick="this.style.opacity='0'; setTimeout(() => this.remove(), 300);" style="display: block; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 100000; background: linear-gradient(135deg, rgba(16, 185, 129, 0.96), rgba(6, 182, 212, 0.96)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 1.5rem 2.25rem; border-radius: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(16, 185, 129, 0.35); color: white; border: 1px solid rgba(255, 255, 255, 0.25); text-align: center; width: 88%; max-width: 400px; transition: opacity 0.4s ease, transform 0.4s ease; cursor: pointer;">
+            <div style="font-size: 2.3rem; margin-bottom: 0.4rem;">{{ '👋' if is_first_login else '😊👋' }}</div>
+            <h4 style="font-weight: 700; margin-bottom: 0.3rem; font-size: 1.25rem; color: #ffffff;">{{ welcome_title }}</h4>
+            <p style="margin-bottom: 0; font-size: 0.92rem; opacity: 0.95; line-height: 1.4;">{{ welcome_subtitle }}</p>
+        </div>
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                const toast = document.getElementById('welcomeToastReturning');
+                if (toast) {
+                    setTimeout(() => {
+                        toast.style.opacity = '0';
+                        setTimeout(() => toast.remove(), 400);
+                    }, 2500);
+                }
+            });
+            window.addEventListener("pageshow", function(e) {
+                if (e.persisted) {
+                    const toast = document.getElementById('welcomeToastReturning');
+                    if (toast) toast.remove();
+                }
+            });
+        </script>
+        {% endif %}
         
         <!-- Horizontal Tab Bar (Replaces Sidebar) -->
         <div class="glass-panel mb-4" id="adminHorizontalTabs" style="position: sticky; top: 75px; z-index: 40; padding: 0.75rem; overflow-x: auto; display: flex; gap: 0.75rem; flex-wrap: nowrap; white-space: nowrap; border-radius: var(--radius-sm);">

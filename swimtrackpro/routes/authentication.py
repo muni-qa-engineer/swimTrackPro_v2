@@ -100,12 +100,19 @@ def login():
                                 "UPDATE trainers SET password_hash = %s, updated_at = CURRENT_TIMESTAMP WHERE username = %s",
                                 (hash_password(password), t_user),
                             )
+                        cur.execute(
+                            "SELECT COUNT(*) FROM login_audit WHERE role = 'trainer' AND LOWER(identifier) = LOWER(%s)",
+                            (t_user,),
+                        )
+                        prior_logins = (cur.fetchone() or [0])[0] or 0
                         session.clear()
                         session.permanent = remember_me
                         session["user_name"] = t_name
                         session["role"] = "trainer"
                         session["trainer_username"] = t_user
                         session["id_number"] = id_number or ""
+                        session["show_welcome_toast"] = True
+                        session["welcome_is_first_login"] = (prior_logins == 0)
                         _log_login_audit("trainer", t_user)
                         return redirect(url_for("index"))
         except Exception as db_err:
@@ -125,11 +132,20 @@ def login():
             return redirect(url_for("index", role="admin"))
 
         if username == Config.ADMIN_USERNAME and password == Config.ADMIN_PASSWORD:
+            prior_admin_logins = 1
+            try:
+                with db_cursor() as cur:
+                    cur.execute("SELECT COUNT(*) FROM login_audit WHERE role = 'admin'")
+                    prior_admin_logins = (cur.fetchone() or [0])[0] or 0
+            except Exception:
+                pass
             session.clear()
             session.permanent = remember_me
             session["user_name"] = "Admin"
             session["role"] = "admin"
             session["id_number"] = "STPA0001"
+            session["show_welcome_toast"] = True
+            session["welcome_is_first_login"] = (prior_admin_logins == 0)
             _log_login_audit("admin", username)
             return redirect(url_for("index"))
 
@@ -192,6 +208,13 @@ def login():
     session["id_number"] = acc.get("id_number") or ""
     session["email"] = acc.get("email") or ""
     session["email_verified"] = bool(acc.get("email_verified"))
+    is_first_guest = (
+        int(acc.get("login_count") or 1) <= 1
+        and acc.get("previous_login") is None
+        and not bool(acc.get("tour_completed"))
+    )
+    session["show_welcome_toast"] = True
+    session["welcome_is_first_login"] = is_first_guest
     return redirect(url_for("index"))
 
 
