@@ -14,19 +14,56 @@ def list_approved_coaches():
                        t.residence_location, t.rating, t.phone, t.email, t.whatsapp,
                        t.available_slots, t.photos, t.id_number, t.id_proof_file,
                        t.profile_pic_url, t.training_locations, t.bio, t.specialties,
-                       COUNT(DISTINCT CASE WHEN b.payment_status != 'unconfirmed' THEN b.student_id END) AS student_count,
-                       COUNT(DISTINCT cf.id) AS review_count
+                       COALESCE(bs.student_count, 0) AS student_count,
+                       COALESCE(cfs.review_count, 0) AS review_count,
+                       cfs.avg_rating AS cf_avg_rating
                 FROM trainers t
-                LEFT JOIN bookings b ON LOWER(b.trainer_username) = LOWER(t.username)
-                LEFT JOIN coach_feedback cf ON LOWER(cf.trainer_username) = LOWER(t.username)
+                LEFT JOIN (
+                    SELECT LOWER(trainer_username) AS t_user,
+                           COUNT(DISTINCT CASE WHEN payment_status != 'unconfirmed' THEN student_id END) AS student_count
+                    FROM bookings
+                    GROUP BY LOWER(trainer_username)
+                ) bs ON bs.t_user = LOWER(t.username)
+                LEFT JOIN (
+                    SELECT LOWER(trainer_username) AS t_user,
+                           COUNT(*) AS review_count,
+                           ROUND(AVG(rating)::numeric, 2) AS avg_rating
+                    FROM coach_feedback
+                    GROUP BY LOWER(trainer_username)
+                ) cfs ON cfs.t_user = LOWER(t.username)
                 WHERE t.is_approved = TRUE AND COALESCE(t.is_blocked, FALSE) = FALSE
-                GROUP BY t.username
                 ORDER BY t.rating DESC, t.name ASC
                 """
             )
+            rows = cur.fetchall()
+
+            public_stats = {}
+            if any(int(r[19] or 0) == 0 for r in rows):
+                try:
+                    cur.execute(
+                        """
+                        SELECT LOWER(trainer_username), COUNT(*), ROUND(AVG(rating)::numeric, 2)
+                        FROM public.coach_feedback
+                        GROUP BY LOWER(trainer_username)
+                        """
+                    )
+                    for pu, pcnt, pavg in cur.fetchall():
+                        if pu:
+                            public_stats[pu.strip()] = (int(pcnt or 0), float(pavg) if pavg is not None else None)
+                except Exception:
+                    conn.rollback()
+
             coaches = []
-            for r in cur.fetchall():
+            for r in rows:
                 photos = [p.strip() for p in (r[11] or "").split(",") if p.strip()]
+                u_key = (r[0] or "").strip().lower()
+                rev_cnt = int(r[19] or 0)
+                cf_avg = float(r[20]) if r[20] is not None else None
+                if rev_cnt == 0 and u_key in public_stats:
+                    rev_cnt, pub_avg = public_stats[u_key]
+                    if pub_avg is not None:
+                        cf_avg = pub_avg
+                rating_val = cf_avg if (rev_cnt > 0 and cf_avg is not None) else (float(r[6]) if r[6] is not None else 5.0)
                 coaches.append({
                     "username": r[0],
                     "name": r[1],
@@ -34,7 +71,7 @@ def list_approved_coaches():
                     "qualification": r[3] or "N/A",
                     "currently_working": r[4] or "N/A",
                     "residence_location": r[5] or "N/A",
-                    "rating": float(r[6]) if r[6] is not None else 5.0,
+                    "rating": rating_val,
                     "phone": r[7] or "",
                     "email": r[8] or "",
                     "whatsapp": r[9] or "",
@@ -47,7 +84,7 @@ def list_approved_coaches():
                     "bio": r[16] or "",
                     "specialties": r[17] or "",
                     "student_count": int(r[18] or 0),
-                    "review_count": int(r[19] or 0),
+                    "review_count": rev_cnt,
                 })
             return coaches
 

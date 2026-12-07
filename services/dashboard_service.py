@@ -419,14 +419,29 @@ def get_trainer_dashboard_data(trainer_username, data=None):
             WHERE LOWER(cf.trainer_username) = LOWER(%s)
             ORDER BY cf.created_at DESC LIMIT 10
         """, (trainer_username,))
+        fb_rows = cursor.fetchall()
+        if not fb_rows:
+            try:
+                cursor.execute("""
+                    SELECT COALESCE(NULLIF(TRIM(guest_name), ''), 'Swimmer'), rating, comment, created_at
+                    FROM public.coach_feedback
+                    WHERE LOWER(trainer_username) = LOWER(%s)
+                    ORDER BY created_at DESC LIMIT 10
+                """, (trainer_username,))
+                fb_rows = cursor.fetchall()
+            except Exception:
+                conn.rollback()
+                fb_rows = []
 
-        for f in cursor.fetchall():
+        for f in fb_rows:
             feedbacks.append({
                 'guest_name': f[0],
                 'rating': f[1],
                 'comment': f[2] or '',
                 'created_at': f[3].strftime('%b %d, %Y') if f[3] else ''
             })
+        if fb_rows:
+            avg_rating = round(sum(float(f[1] or 0) for f in fb_rows) / len(fb_rows), 2)
     except Exception as e:
         print(f"Error fetching feedback: {e}")
 

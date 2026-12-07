@@ -476,10 +476,17 @@ def test_landing_page_always_renders_swimmers_reviews_section(client, cleanup_ph
         )
 
     invalidate_cache("reviews:")
+    invalidate_cache("coaches:")
+    from repositories import trainer_repo
+    coach_row = next(c for c in trainer_repo.list_approved_coaches() if c["username"].lower() == SAMPLE_COACH_USERNAME.lower())
+    assert coach_row["review_count"] >= 1
+    assert float(coach_row["rating"]) == 5.0
     landing_with_review = client.get("/").get_data(as_text=True)
     assert "What Our Swimmers Say" in landing_with_review
     assert "Amazing doorstep swim coaching experience!" in landing_with_review
     assert "Reviewer" in landing_with_review
+    assert "5.0" in landing_with_review
+    assert f"({coach_row['review_count']})" in landing_with_review
 
 
 def test_my_bookings_renders_desktop_tile_cards_and_modal(client, cleanup_phones):

@@ -81,6 +81,22 @@ def about_trainer():
                 """,
                 (username,),
             )
+            fb_rows = cur.fetchall()
+            if not fb_rows:
+                try:
+                    cur.execute(
+                        """
+                        SELECT COALESCE(NULLIF(TRIM(guest_name), ''), 'Swimmer'), rating, comment, created_at
+                        FROM public.coach_feedback
+                        WHERE LOWER(trainer_username) = LOWER(%s)
+                        ORDER BY created_at DESC
+                        """,
+                        (username,),
+                    )
+                    fb_rows = cur.fetchall()
+                except Exception:
+                    cur.connection.rollback()
+                    fb_rows = []
             feedbacks = [
                 {
                     "guest_name": (f[0] or "Swimmer").strip().split(" ")[0],
@@ -88,7 +104,7 @@ def about_trainer():
                     "comment": f[2] or "",
                     "created_at": f[3].strftime("%Y-%m-%d") if f[3] else "--",
                 }
-                for f in cur.fetchall()
+                for f in fb_rows
             ]
             coaches_list.append({
                 "username": username,
@@ -588,7 +604,7 @@ def submit_coach_feedback(trainer_username):
             """,
             (actual_trainer, acc["id"], rating_val, comment),
         )
-        cur.execute("SELECT AVG(rating) FROM coach_feedback WHERE trainer_username = %s", (actual_trainer,))
+        cur.execute("SELECT AVG(rating) FROM coach_feedback WHERE LOWER(trainer_username) = LOWER(%s)", (actual_trainer,))
         avg_row = cur.fetchone()
         if avg_row and avg_row[0] is not None:
             cur.execute("UPDATE trainers SET rating = %s WHERE username = %s", (round(float(avg_row[0]), 2), actual_trainer))
