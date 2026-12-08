@@ -12,6 +12,7 @@ from core.responses import get_payload
 from core.security import clean_phone, hash_password
 from repositories import account_repo, booking_repo, notice_repo, trainer_repo
 from services.cloudinary_service import delete_image, upload_image
+from services.demo_service import get_demo_swimmer_account, get_demo_swimmer_locations, is_demo_session
 from services.email_service import send_booking_deleted_alert, send_booking_deleted_email
 from services.pricing_service import get_base_prices, get_package_quote, get_pricing_config_dict, update_base_prices
 from services.promotion_service import save_promotion, toggle_promotion_status
@@ -224,14 +225,18 @@ def profile_page():
                 return redirect(url_for("profile_page", user_type="swimmer", id=swimmer_phone))
             return redirect(url_for("profile_page"))
 
-        acc = account_repo.find_account_by_phone(swimmer_phone)
-        if not acc:
-            acc = account_repo.get_or_create_guest_account(swimmer_phone, session.get("user_name") or "Guest Swimmer")
+        if is_demo_session():
+            acc = get_demo_swimmer_account()
+            saved_locations = get_demo_swimmer_locations()
+        else:
+            acc = account_repo.find_account_by_phone(swimmer_phone)
+            if not acc:
+                acc = account_repo.get_or_create_guest_account(swimmer_phone, session.get("user_name") or "Guest Swimmer")
+            saved_locations = account_repo.get_locations_for_account(acc["id"])
 
         swimmer_dict = dict(acc)
         swimmer_dict["name"] = acc.get("owner_name") or ""
         reg_date = acc["created_at"].strftime("%b %Y") if acc.get("created_at") else "2026"
-        saved_locations = account_repo.get_locations_for_account(acc["id"])
 
         return render_template(
             "profile.html",
@@ -1156,7 +1161,7 @@ def api_my_id_card():
             photo = t.get("profile_pic_url") or None
             id_number = t.get("id_number") or id_number
     else:
-        acc = account_repo.find_account_by_phone(phone) if phone else None
+        acc = get_demo_swimmer_account() if is_demo_session() else (account_repo.find_account_by_phone(phone) if phone else None)
         if acc:
             email = acc.get("email") or ""
             addr_parts = [p for p in [acc.get("address"), acc.get("city"), acc.get("state")] if p]

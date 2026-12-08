@@ -9,6 +9,7 @@ from core.config import Config
 from core.db import get_compat_pg_connection, release_request_db
 from repositories import notice_repo
 from routes.api_v1 import api_v1_bp, get_notice_identity
+from services.demo_service import is_demo_session
 from services.promotion_service import get_active_promotion
 from swimtrackpro.routes.authentication import register_authentication_routes
 from swimtrackpro.routes.bookings import register_bookings_routes
@@ -66,6 +67,31 @@ def create_app():
         if last_act is None or (now_ts - int(last_act)) >= 60:
             session["last_activity"] = now_ts
         return None
+
+    @application.before_request
+    def guard_demo_mode_writes():
+        """Keep Swimmer Demo Mode strictly read-only so demo exploration never writes to Postgres."""
+        if not is_demo_session() or request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        allowed_demo_writes = {
+            "/logout",
+            "/demo/exit",
+            "/demo/swimmer",
+            "/login",
+            "/api/complete_tour",
+            "/api/pricing/quote",
+            "/api/v1/pricing/quote",
+            "/api/v1/slots/available",
+            "/api/v1/slots/check-conflict",
+            "/api/v1/notices/mark-read",
+        }
+        if request.path in allowed_demo_writes:
+            return None
+        msg = "Demo Mode is read-only. Exit Demo and sign in with your mobile number to save changes."
+        if request.path.startswith("/api/") or request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({"success": False, "demo_mode": True, "error": msg, "message": msg}), 403
+        flash(msg, "info")
+        return redirect(request.referrer or url_for("index"))
 
     @application.context_processor
     def inject_global_context():

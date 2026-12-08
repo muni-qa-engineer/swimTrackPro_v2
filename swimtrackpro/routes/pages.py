@@ -8,6 +8,7 @@ from core.db import db_cursor
 from core.security import clean_phone
 from repositories import account_repo, booking_repo, trainer_repo
 from services.dashboard_service import get_all_packages
+from services.demo_service import get_demo_swimmer_bookings, get_demo_swimmer_locations, get_demo_swimmer_students, is_demo_session
 from services.email_service import send_payment_reminder_email
 from services.pricing_service import get_pricing_config_dict
 from services.settings_service import get_setting
@@ -18,6 +19,8 @@ def sort_bookings_latest_active_first(bookings):
 
 
 def _bookings_for_session():
+    if is_demo_session():
+        return get_demo_swimmer_bookings()
     role = session.get("role", "guest")
     if role == "admin":
         return booking_repo.list_bookings_for_admin()
@@ -32,7 +35,7 @@ def _bookings_for_session():
 
 
 def _current_guest_account():
-    if session.get("role", "guest") != "guest":
+    if is_demo_session() or session.get("role", "guest") != "guest":
         return None
     phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
     return account_repo.find_account_by_phone(phone) if phone else None
@@ -45,7 +48,12 @@ def booking_page():
     current_user = session.get("user_name")
     acc = _current_guest_account()
 
-    if current_role == "guest" and acc:
+    if is_demo_session():
+        user_students = get_demo_swimmer_students()
+        saved_locations = get_demo_swimmer_locations()
+        location_suggestions = [loc["address"] for loc in saved_locations if loc.get("address")]
+        has_used_demo = False
+    elif current_role == "guest" and acc:
         user_students = account_repo.get_students_for_account(acc["id"])
         saved_locations = account_repo.get_locations_for_account(acc["id"])
         location_suggestions = [loc["address"] for loc in saved_locations if loc.get("address")]

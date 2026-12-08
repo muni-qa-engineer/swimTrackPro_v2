@@ -516,11 +516,16 @@ def get_trainer_dashboard_data(trainer_username, data=None):
 def get_guest_dashboard_data(current_user, current_phone, data=None):
     """Fetch and process data specifically for the Guest dashboard using targeted JOINs."""
     from repositories import account_repo, booking_repo
+    from services.demo_service import get_demo_swimmer_bookings, get_demo_swimmer_students, is_demo_session
 
     current_user_lower = (current_user or '').strip().lower()
     current_phone_clean = clean_phone(current_phone)
+    demo_active = data is None and is_demo_session()
 
-    if data is None:
+    if demo_active:
+        user_bookings = get_demo_swimmer_bookings()
+        user_students = get_demo_swimmer_students()
+    elif data is None:
         acc = account_repo.find_account_by_phone(current_phone_clean)
         user_bookings = booking_repo.list_bookings_for_guest(account_id=acc['id']) if acc else []
         user_students = account_repo.get_students_for_account(acc['id']) if acc else []
@@ -542,16 +547,17 @@ def get_guest_dashboard_data(current_user, current_phone, data=None):
         conn = get_db()
         cursor = conn.cursor()
 
-        cursor.execute(
-            """
-            SELECT gf.trainer_username
-            FROM guest_favorites gf
-            JOIN accounts a ON a.id = gf.account_id
-            WHERE a.phone = %s
-            """,
-            (current_phone_clean,),
-        )
-        favorite_usernames = {row[0] for row in cursor.fetchall()}
+        if not demo_active:
+            cursor.execute(
+                """
+                SELECT gf.trainer_username
+                FROM guest_favorites gf
+                JOIN accounts a ON a.id = gf.account_id
+                WHERE a.phone = %s
+                """,
+                (current_phone_clean,),
+            )
+            favorite_usernames = {row[0] for row in cursor.fetchall()}
 
         cursor.execute("""
             SELECT username, name, experience, qualification, currently_working, residence_location,
@@ -608,6 +614,15 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
         raw_s = b.get('student')
         if raw_s:
             b['student'] = ' '.join(w.capitalize() for w in str(raw_s).split())
+        b.setdefault('total_skips_allowed', 0)
+        b.setdefault('skip_remaining', 0)
+        b.setdefault('is_monthly', False)
+        b.setdefault('is_long_term', False)
+        b.setdefault('available_credits_list', [])
+        b.setdefault('expired_credits_list', [])
+        b.setdefault('available_makeup_credits_count', 0)
+        b.setdefault('expired_makeup_credits_count', 0)
+        b.setdefault('used_makeup_dates', [])
         b['is_paused'] = str(b.get('pause_status', '')).upper() in ('PAUSED', 'PAUSE')
         if b.get('end_date'):
             try:

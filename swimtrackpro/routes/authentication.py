@@ -13,6 +13,7 @@ from core.responses import get_payload
 from core.security import check_rate_limit, clean_phone, hash_password, verify_password
 from repositories import account_repo
 from services.cloudinary_service import upload_image
+from services.demo_service import DEMO_SWIMMER_ID, DEMO_SWIMMER_NAME, DEMO_SWIMMER_PHONE
 from services.email_service import (
     send_coach_registration_admin_alert,
     send_coach_registration_email,
@@ -574,8 +575,35 @@ def guest_check_phone_status():
     })
 
 
+def demo_swimmer_login():
+    """Start an isolated, read-only Swimmer Demo Mode session without touching real DB records."""
+    session.clear()
+    session.permanent = False
+    session["is_demo_mode"] = True
+    session["user_name"] = DEMO_SWIMMER_NAME
+    session["role"] = "guest"
+    session["guest_phone"] = DEMO_SWIMMER_PHONE
+    session["phone"] = DEMO_SWIMMER_PHONE
+    session["id_number"] = DEMO_SWIMMER_ID
+    session["email"] = "demo.swimmer@swimtrackpro.com"
+    session["email_verified"] = True
+    session["show_welcome_toast"] = True
+    session["welcome_is_first_login"] = True
+    session["last_activity"] = int(time.time())
+    return redirect(url_for("index"))
+
+
+def demo_swimmer_exit():
+    """Exit Swimmer Demo Mode and return to landing page."""
+    session.clear()
+    flash("Exited Swimmer Demo Mode. Sign in with your mobile number anytime!", "info")
+    return redirect(url_for("index"))
+
+
 def register_authentication_routes(app):
     """Register authentication and recovery routes (+ canonical /pages and /api/v1 aliases)."""
+    app.add_url_rule("/demo/swimmer", endpoint="demo_swimmer_login", view_func=demo_swimmer_login, methods=["GET", "POST"])
+    app.add_url_rule("/demo/exit", endpoint="demo_swimmer_exit", view_func=demo_swimmer_exit, methods=["GET", "POST"])
     app.add_url_rule("/login", endpoint="login", view_func=login, methods=["GET", "POST"])
     app.add_url_rule("/pages/login", endpoint="pages_login", view_func=login, methods=["GET", "POST"])
     app.add_url_rule("/forgot-password", endpoint="forgot_password", view_func=forgot_password, methods=["GET", "POST"])

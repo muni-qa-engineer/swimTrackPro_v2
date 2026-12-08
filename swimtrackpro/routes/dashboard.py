@@ -9,6 +9,7 @@ from core.responses import get_payload
 from core.security import clean_phone
 from repositories import account_repo, booking_repo, notice_repo, trainer_repo
 from services.cloudinary_service import get_images_in_folder
+from services.demo_service import is_demo_session
 from services.dashboard_service import (
     get_admin_dashboard_data,
     get_all_packages,
@@ -120,7 +121,7 @@ def index():
         return render_template("trainer_dashboard.html", **context)
 
     context = get_guest_dashboard_data(current_user, current_phone)
-    acc = account_repo.find_account_by_phone(current_phone) if current_phone else None
+    acc = None if is_demo_session() else (account_repo.find_account_by_phone(current_phone) if current_phone else None)
     if acc:
         context["tour_completed"] = bool(acc.get("tour_completed", False))
         context["login_count"] = int(acc.get("login_count") or 1)
@@ -247,6 +248,8 @@ def complete_tour():
     """Persist first-time walkthrough completion on the guest account."""
     if "user_name" not in session:
         return jsonify({"success": False}), 401
+    if is_demo_session():
+        return jsonify({"success": True})
 
     guest_phone = clean_phone(session.get("guest_phone", ""))
     if session.get("role") == "guest" and guest_phone:

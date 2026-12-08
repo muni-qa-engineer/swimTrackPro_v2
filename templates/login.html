@@ -369,6 +369,9 @@
             <div class="d-flex flex-column flex-sm-row gap-3 mt-4">
                 <button type="button" class="btn btn-primary px-5 py-3 w-100" onclick="document.getElementById('coaches').scrollIntoView({ behavior: 'smooth' })">Find a Swimming Coach</button>
                 <button type="button" class="btn btn-secondary px-5 py-3 w-100" onclick="openLoginModal()">Track Progress</button>
+                <a href="/demo/swimmer" class="btn btn-outline w-100 px-4 py-3 d-inline-flex align-items-center justify-content-center gap-2" style="border-color: rgba(6, 182, 212, 0.55); color: #38bdf8; background: rgba(6, 182, 212, 0.08); font-weight: 700;">
+                    <i class="fa-solid fa-play-circle"></i> Try Swimmer Demo
+                </a>
             </div>
         </div>
     </div>
@@ -2743,9 +2746,13 @@ document.addEventListener('DOMContentLoaded', initGallery);
                     {% endif %}
                 {% endwith %}
                 
-                <button type="submit" class="btn btn-primary w-100 py-3 mb-3" id="submitBtn">
+                <button type="submit" class="btn btn-primary w-100 py-3 mb-2" id="submitBtn">
                     <span>Login as Guest</span>
                 </button>
+
+                <a href="/demo/swimmer" class="btn btn-outline w-100 py-2 mb-3 d-inline-flex align-items-center justify-content-center gap-2" style="border-color: rgba(6, 182, 212, 0.4); color: #38bdf8; font-size: 0.85rem; font-weight: 600;">
+                    <i class="fa-solid fa-play-circle"></i> Preview Swimmer Dashboard (Demo Mode)
+                </a>
                 
                 <div class="footer-links text-center">
                     Join as a Coach? <a href="/register">Register Here</a>

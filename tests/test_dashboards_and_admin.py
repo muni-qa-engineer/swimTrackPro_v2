@@ -539,3 +539,46 @@ def test_my_bookings_renders_desktop_tile_cards_and_modal(client, cleanup_phones
     assert "desktopGroupBookingsModal" in html
     assert "desktop-tile-hint" in html
     assert "@media (min-width: 992px)" in html
+
+
+def test_swimmer_demo_mode_sandbox_and_read_only_guard(client):
+    from core.db import db_cursor
+    from services.demo_service import DEMO_SWIMMER_PHONE
+
+    # 1. Landing page promotes Swimmer Demo CTA
+    landing = client.get("/").get_data(as_text=True)
+    assert "Try Swimmer Demo" in landing
+    assert "/demo/swimmer" in landing
+
+    # 2. Entering demo mode loads Swimmer Dashboard & all secondary views without DB pollution
+    start = client.get("/demo/swimmer", follow_redirects=False)
+    assert start.status_code == 302
+
+    for route in ("/", "/my-bookings", "/calendar", "/payments", "/booking", "/profile", "/api/my_id_card"):
+        res = client.get(route)
+        assert res.status_code == 200, f"Demo route failed: {route}"
+
+    dash_html = client.get("/").get_data(as_text=True)
+    assert "DEMO MODE" in dash_html
+    assert "Exit Demo" in dash_html
+
+    id_card = client.get("/api/my_id_card").get_json()
+    assert id_card["id_number"] == "STPDEMO1"
+
+    # 3. State-changing POST/API actions are cleanly blocked in Demo Mode (read-only)
+    api_block = client.post("/api/toggle_favorite_coach", json={"trainer_username": SAMPLE_COACH_USERNAME})
+    assert api_block.status_code == 403
+    assert api_block.get_json()["demo_mode"] is True
+
+    form_block = client.post("/update_payment_status/demo-booking-1", data={"status": "Paid"}, follow_redirects=False)
+    assert form_block.status_code == 302
+
+    # Verify demo phone was never inserted into real accounts table
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM accounts WHERE phone = %s", (DEMO_SWIMMER_PHONE,))
+        assert cur.fetchone()[0] == 0
+
+    # 4. Exiting demo clears session cleanly
+    exit_resp = client.get("/demo/exit", follow_redirects=False)
+    assert exit_resp.status_code == 302
+    assert "Try Swimmer Demo" in client.get("/").get_data(as_text=True)

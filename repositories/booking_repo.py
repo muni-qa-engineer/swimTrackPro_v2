@@ -197,11 +197,22 @@ def _hydrate_rows(cur, raw_rows):
 
         used_credits = sum(1 for c in b_credits if str(c[3]).lower() == "used")
         avail_credits = sum(1 for c in b_credits if str(c[3]).lower() == "available")
+        available_credits_list = [
+            {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "created_at": c[4], "notes": c[6] or ""}
+            for c in b_credits if str(c[3]).lower() == "available"
+        ]
+        expired_credits_list = [
+            {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "created_at": c[4], "notes": c[6] or ""}
+            for c in b_credits if str(c[3]).lower() == "expired"
+        ]
 
         pkg_tier = get_package_tier_info(r.get("package"))
         alloc_pause = int(r.get("allocated_pause_days") or pkg_tier.get("pause_days") or 0)
         used_pause = int(r.get("used_pause_days") or 0)
         avail_pause = max(0, alloc_pause - used_pause)
+        total_skips_allowed = int(pkg_tier.get("total_skips") or 0)
+        skip_remaining = max(0, total_skips_allowed - len(b_credits))
+        used_makeup_dates = [req["requested_date"] for req in b_reqs if str(req.get("status", "")).lower() == "approved" and req.get("requested_date")]
 
         enriched.append({
             "id": bid,
@@ -261,6 +272,15 @@ def _hydrate_rows(cur, raw_rows):
             "allocated_pause_days": alloc_pause,
             "used_pause_days": used_pause,
             "available_pause_days": avail_pause,
+            "total_skips_allowed": total_skips_allowed,
+            "skip_remaining": skip_remaining,
+            "is_monthly": bool(pkg_tier.get("is_monthly")),
+            "is_long_term": bool(pkg_tier.get("is_long_term")),
+            "available_credits_list": available_credits_list,
+            "expired_credits_list": expired_credits_list,
+            "available_makeup_credits_count": len(available_credits_list),
+            "expired_makeup_credits_count": len(expired_credits_list),
+            "used_makeup_dates": used_makeup_dates,
             "remaining_classes_at_pause": r.get("remaining_classes_at_pause"),
             "rejection_reason": r.get("rejection_reason") or "",
             "original_end_date": _fmt_date(r.get("original_end_date")),
