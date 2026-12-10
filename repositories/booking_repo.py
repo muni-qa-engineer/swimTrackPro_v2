@@ -25,6 +25,9 @@ SELECT
     b.pause_rejected_by, b.pause_rejected_on, b.rejection_reason, b.resume_type,
     b.original_end_date, b.last_status_change, b.created_at,
     COALESCE(b.payment_proof_url, '') AS payment_proof_url,
+    COALESCE(b.feedback_prompt_count, 0) AS feedback_prompt_count,
+    b.feedback_prompt_last_at,
+    (b.feedback_prompt_last_at IS NULL OR b.feedback_prompt_last_at <= CURRENT_TIMESTAMP - INTERVAL '48 hours') AS feedback_prompt_cooldown_ok,
     a.phone AS owner_phone, a.owner_name, a.email AS owner_email, a.id_number AS owner_id_number,
     s.student_name, s.skill_level,
     COALESCE(t.name, b.trainer_username, 'Coach') AS trainer_name
@@ -47,6 +50,8 @@ def _ensure_payment_proof_column():
         conn = get_db()
         with conn.cursor() as cur:
             cur.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_proof_url TEXT DEFAULT ''")
+            cur.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS feedback_prompt_count INTEGER DEFAULT 0")
+            cur.execute("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS feedback_prompt_last_at TIMESTAMP")
             conn.commit()
         _PROOF_COL_CHECKED = True
     except Exception:
@@ -319,6 +324,9 @@ def _hydrate_rows(cur, raw_rows):
             "is_force_completed": bool(r.get("is_force_completed")),
             "force_completed_classes": r.get("force_completed_classes"),
             "payment_proof_url": r.get("payment_proof_url") or "",
+            "feedback_prompt_count": int(r.get("feedback_prompt_count") or 0),
+            "feedback_prompt_last_at": r.get("feedback_prompt_last_at"),
+            "feedback_prompt_cooldown_ok": bool(r.get("feedback_prompt_cooldown_ok", True)),
         })
 
     return sort_bookings_latest_active_first(enriched)

@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import calendar
+from flask import has_request_context, session as flask_session
 
 from core.db import get_db
 from core.security import clean_phone
+from services.package_tier_service import get_package_tier_info
 from services.settings_service import get_setting
 from services.pricing_service import get_pricing_config_dict
 
@@ -531,6 +533,7 @@ def get_guest_dashboard_data(current_user, current_phone, data=None):
         user_bookings = booking_repo.list_bookings_for_guest(account_id=acc['id']) if acc else []
         user_students = account_repo.get_students_for_account(acc['id']) if acc else []
     else:
+        acc = None
         user_bookings = [
             b for b in data.get('bookings', [])
             if _is_confirmed_booking(b)
@@ -591,7 +594,97 @@ def get_guest_dashboard_data(current_user, current_phone, data=None):
         print("Error fetching coaches for guest dashboard:", e)
 
     result['available_coaches'] = coaches_list
+    account_id = acc['id'] if acc else (user_bookings[0].get('account_id') if user_bookings else None)
+    result['pending_feedback_prompt'] = get_pending_feedback_prompt(account_id, user_bookings)
     return result
+
+
+def is_feedback_popup_package(package_name):
+    """Return True for Monthly, Custom, or Long-Term (3/6/9/12 months) packages; False for Single/Demo."""
+    tier = get_package_tier_info(package_name)
+    return bool(tier.get("is_monthly") or tier.get("is_long_term"))
+
+
+def get_pending_feedback_prompt(account_id, user_bookings, session_obj=None):
+    """Select at most one completed eligible package for the post-completion bottom feedback overlay."""
+    if session_obj is None and has_request_context():
+        session_obj = flask_session
+    if session_obj and session_obj.get("feedback_prompted_this_session"):
+        return None
+    if not account_id or not user_bookings:
+        return None
+
+    candidates = []
+    for b in user_bookings:
+        if not b.get("is_completed"):
+            continue
+        if str(b.get("lifecycle_status") or "").strip().lower() == "cancelled":
+            continue
+        trainer_username = (b.get("trainer_username") or "").strip()
+        if not trainer_username:
+            continue
+        if not is_feedback_popup_package(b.get("package")):
+            continue
+        if int(b.get("feedback_prompt_count") or 0) >= 2:
+            continue
+        if not bool(b.get("feedback_prompt_cooldown_ok", True)):
+            continue
+        candidates.append(b)
+
+    if not candidates:
+        return None
+
+    reviewed_map = {}
+    try:
+        conn = get_db()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT LOWER(trainer_username), created_at FROM coach_feedback WHERE account_id = %s",
+                (account_id,),
+            )
+            for t_user, created_at in cur.fetchall():
+                if t_user:
+                    reviewed_map[str(t_user).strip().lower()] = created_at
+    except Exception as e:
+        print("Error checking coach_feedback for prompt:", e)
+
+    filtered = []
+    for b in candidates:
+        t_lower = str(b.get("trainer_username") or "").strip().lower()
+        rev_ts = reviewed_map.get(t_lower)
+        if rev_ts is not None:
+            rev_date = rev_ts.date() if hasattr(rev_ts, "date") else None
+            start_raw = str(b.get("start_date") or "").strip()[:10]
+            try:
+                b_start = datetime.strptime(start_raw, "%Y-%m-%d").date() if start_raw else None
+            except Exception:
+                b_start = None
+            if rev_date is None or b_start is None or rev_date >= b_start:
+                continue
+        filtered.append(b)
+
+    if not filtered:
+        return None
+
+    filtered.sort(
+        key=lambda b: (str(b.get("end_date") or b.get("start_date") or "1970-01-01")[:10], str(b.get("id") or "")),
+        reverse=True,
+    )
+    chosen = filtered[0]
+    tier = get_package_tier_info(chosen.get("package"))
+    return {
+        "booking_id": str(chosen.get("id") or ""),
+        "booking_code": chosen.get("booking_code") or str(chosen.get("id") or ""),
+        "trainer_username": chosen.get("trainer_username"),
+        "trainer_name": chosen.get("trainer_name") or chosen.get("trainer_username") or "Coach",
+        "student_name": chosen.get("student") or chosen.get("student_name") or "Swimmer",
+        "package": chosen.get("package") or "Package",
+        "package_label": tier.get("name") or chosen.get("package") or "Package",
+        "end_date": chosen.get("end_date_display") or chosen.get("end_date") or "",
+        "completed_classes": int(chosen.get("completed_classes") or 0),
+        "total_classes": int(chosen.get("total_classes") or 0),
+        "prompt_number": int(chosen.get("feedback_prompt_count") or 0) + 1,
+    }
 
 def _process_common_dashboard_data(user_bookings, user_students, current_role, current_user):
     """Shared metrics and analytics logic for Trainer and Guest dashboards."""

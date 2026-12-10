@@ -84,6 +84,93 @@
     border-radius: var(--radius-sm);
     padding: 0.65rem 0.5rem;
 }
+
+/* RedBus-style Post-Package Bottom Feedback Overlay */
+dialog.feedback-bottom-overlay {
+    position: fixed;
+    inset: auto 1.5rem 1.5rem auto;
+    margin: 0;
+    width: min(410px, calc(100vw - 2rem));
+    max-width: calc(100vw - 1.5rem);
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.98));
+    border: 1px solid rgba(6, 182, 212, 0.42);
+    border-radius: 18px;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72), 0 0 26px rgba(6, 182, 212, 0.16);
+    color: #f8fafc;
+    padding: 1.15rem 1.25rem;
+    z-index: 1055;
+    opacity: 0;
+    transition-property: opacity, transform;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog.feedback-bottom-overlay {
+        transform: translateY(20px);
+    }
+}
+
+dialog.feedback-bottom-overlay[open] {
+    display: block;
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@starting-style {
+    dialog.feedback-bottom-overlay[open] {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+}
+
+dialog.feedback-bottom-overlay[data-closing] {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog.feedback-bottom-overlay[data-closing] {
+        transform: translateY(20px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog.feedback-bottom-overlay {
+        transition-duration: 0.1s;
+    }
+}
+
+.feedback-star-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    color: rgba(148, 163, 184, 0.75);
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.feedback-star-btn:hover,
+.feedback-star-btn.is-active {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(251, 191, 36, 0.12);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 768px) {
+    dialog.feedback-bottom-overlay {
+        inset: auto 0.75rem 76px 0.75rem;
+        width: auto;
+        max-width: none;
+        padding: 1rem 1.05rem;
+    }
+}
 </style>
 {% endblock %}
 
@@ -946,7 +1033,75 @@
 {% set active_page = 'home' %}
 {% include 'components/mobile_bottom_nav.html' %}
 
+{% if pending_feedback_prompt %}
+<dialog id="postPackageFeedbackDialog"
+        class="feedback-bottom-overlay"
+        aria-labelledby="feedbackOverlayTitle"
+        data-booking-id="{{ pending_feedback_prompt.booking_id }}"
+        data-trainer="{{ pending_feedback_prompt.trainer_username }}"
+        data-has-welcome="{{ 'true' if show_welcome else 'false' }}"
+        data-first-login="{{ 'true' if is_first_login else 'false' }}">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+            <span class="badge rounded-pill mb-1" style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.7rem;">
+                <i class="fa-solid fa-circle-check me-1"></i>Package Completed
+            </span>
+            <h2 id="feedbackOverlayTitle" class="h6 fw-bold mb-0 text-white">
+                How was your {{ pending_feedback_prompt.package_label }}?
+            </h2>
+        </div>
+        <button type="button"
+                class="btn-close btn-close-white btn-sm"
+                aria-label="Close feedback prompt"
+                onclick="dismissFeedbackOverlay()"></button>
+    </div>
 
+    <p class="small mb-2" style="color: #94a3b8; line-height: 1.4;">
+        Share a quick rating for <strong class="text-white">{{ pending_feedback_prompt.trainer_name }}</strong>
+        ({{ pending_feedback_prompt.student_name }} • {{ pending_feedback_prompt.completed_classes }}/{{ pending_feedback_prompt.total_classes }} sessions).
+    </p>
+
+    <form id="feedbackOverlayForm" onsubmit="submitFeedbackOverlay(event)">
+        <div class="d-flex justify-content-between gap-1 mb-2" role="group" aria-label="Star rating">
+            {% for star in range(1, 6) %}
+            <button type="button"
+                    class="feedback-star-btn flex-fill"
+                    data-star-value="{{ star }}"
+                    aria-label="Rate {{ star }} out of 5 stars"
+                    aria-pressed="false"
+                    onclick="setFeedbackOverlayRating({{ star }})">
+                <i class="fa-solid fa-star"></i>
+            </button>
+            {% endfor %}
+        </div>
+
+        <label for="feedbackOverlayComment" class="visually-hidden">Feedback comment (optional)</label>
+        <textarea id="feedbackOverlayComment"
+                  class="form-control form-control-sm mb-2"
+                  rows="2"
+                  maxlength="500"
+                  placeholder="Share what went well or how coaching can improve (optional)..."
+                  style="background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; resize: none;"></textarea>
+
+        <div id="feedbackOverlayStatus" class="small mb-2" aria-live="polite" style="display: none;"></div>
+
+        <div class="d-flex gap-2 align-items-center">
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary flex-fill"
+                    onclick="dismissFeedbackOverlay()"
+                    style="border-color: rgba(255,255,255,0.18); color: #cbd5e1;">
+                Maybe Later
+            </button>
+            <button type="submit"
+                    id="feedbackOverlaySubmitBtn"
+                    class="btn btn-sm btn-info fw-semibold flex-fill"
+                    style="background: linear-gradient(135deg, #06b6d4, #0284c7); border: none; color: #020617;">
+                Submit Feedback
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 
 <script>
   window.bookingsData = {{ bookings|tojson }};
@@ -1598,6 +1753,133 @@
         
         coachModalObj.show();
     }
+
+    (function initPostPackageFeedbackOverlay() {
+        const dialog = document.getElementById('postPackageFeedbackDialog');
+        if (!dialog) return;
+
+        let selectedRating = 0;
+
+        window.setFeedbackOverlayRating = function(val) {
+            selectedRating = Number(val) || 0;
+            dialog.querySelectorAll('.feedback-star-btn').forEach(btn => {
+                const s = Number(btn.getAttribute('data-star-value') || 0);
+                const active = s <= selectedRating;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            const statusEl = document.getElementById('feedbackOverlayStatus');
+            if (statusEl && statusEl.dataset.kind === 'error') {
+                statusEl.style.display = 'none';
+                statusEl.textContent = '';
+            }
+        };
+
+        function closeOverlayAnimated() {
+            dialog.setAttribute('data-closing', '');
+            setTimeout(() => {
+                dialog.removeAttribute('data-closing');
+                if (dialog.open) dialog.close();
+            }, 220);
+        }
+
+        window.dismissFeedbackOverlay = function() {
+            const bookingId = dialog.getAttribute('data-booking-id') || '';
+            closeOverlayAnimated();
+            if (!bookingId) return;
+            fetch('/api/feedback/dismiss', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ booking_id: bookingId })
+            }).catch(err => console.error('Feedback dismiss failed:', err));
+        };
+
+        window.submitFeedbackOverlay = function(event) {
+            event.preventDefault();
+            const statusEl = document.getElementById('feedbackOverlayStatus');
+            const submitBtn = document.getElementById('feedbackOverlaySubmitBtn');
+            const commentEl = document.getElementById('feedbackOverlayComment');
+            const trainer = dialog.getAttribute('data-trainer') || '';
+            const bookingId = dialog.getAttribute('data-booking-id') || '';
+
+            if (selectedRating < 1 || selectedRating > 5) {
+                if (statusEl) {
+                    statusEl.dataset.kind = 'error';
+                    statusEl.style.display = 'block';
+                    statusEl.className = 'small mb-2 text-warning';
+                    statusEl.textContent = 'Please select a star rating from 1 to 5.';
+                }
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting...';
+            }
+
+            fetch(`/coach/feedback/${encodeURIComponent(trainer)}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    rating: selectedRating,
+                    comment: commentEl ? commentEl.value.trim() : '',
+                    booking_id: bookingId
+                })
+            })
+            .then(resp => resp.json().then(data => ({ ok: resp.ok, data })))
+            .then(({ ok, data }) => {
+                if (ok && data.success) {
+                    if (statusEl) {
+                        statusEl.dataset.kind = 'success';
+                        statusEl.style.display = 'block';
+                        statusEl.className = 'small mb-2 text-success fw-semibold';
+                        statusEl.textContent = data.message || 'Thank you for your feedback!';
+                    }
+                    setTimeout(closeOverlayAnimated, 900);
+                } else {
+                    if (statusEl) {
+                        statusEl.dataset.kind = 'error';
+                        statusEl.style.display = 'block';
+                        statusEl.className = 'small mb-2 text-danger';
+                        statusEl.textContent = (data && data.message) || 'Could not submit feedback.';
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Submit Feedback';
+                    }
+                }
+            })
+            .catch(() => {
+                if (statusEl) {
+                    statusEl.dataset.kind = 'error';
+                    statusEl.style.display = 'block';
+                    statusEl.className = 'small mb-2 text-danger';
+                    statusEl.textContent = 'Network error. Please try again.';
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Submit Feedback';
+                }
+            });
+        };
+
+        const isFirstLogin = dialog.getAttribute('data-first-login') === 'true';
+        const hasWelcome = dialog.getAttribute('data-has-welcome') === 'true';
+        if (!isFirstLogin) {
+            const delayMs = hasWelcome ? 2800 : 750;
+            setTimeout(() => {
+                if (!dialog.open && typeof dialog.show === 'function') {
+                    dialog.show();
+                }
+            }, delayMs);
+        }
+    })();
 </script>
 
 {% endblock %}

@@ -134,6 +134,8 @@ def index():
     context["welcome_title"] = welcome_title
     context["welcome_subtitle"] = welcome_subtitle
     context["welcome_text"] = welcome_title
+    if context.get("pending_feedback_prompt"):
+        session["feedback_prompted_this_session"] = context["pending_feedback_prompt"]["booking_id"]
     return render_template("guest_dashboard.html", **context)
 
 

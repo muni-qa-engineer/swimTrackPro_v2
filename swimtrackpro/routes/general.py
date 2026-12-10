@@ -555,22 +555,34 @@ def assign_coach(booking_id):
 
 @login_required
 def submit_coach_feedback(trainer_username):
+    wants_json = _wants_json()
     if session.get("role", "guest") != "guest":
+        if wants_json:
+            return jsonify({"success": False, "message": "Only guests/swimmers can leave feedback."}), 403
         flash("Only guests/swimmers can leave feedback.", "error")
         return redirect(request.referrer or url_for("index"))
 
+    payload = get_payload() if request.is_json else {}
+    raw_rating = payload.get("rating") if request.is_json else request.form.get("rating")
+    raw_comment = payload.get("comment") if request.is_json else request.form.get("comment")
+    booking_id = str((payload.get("booking_id") if request.is_json else request.form.get("booking_id")) or "").strip()
+
     try:
-        rating_val = int(request.form.get("rating") or 0)
+        rating_val = int(raw_rating or 0)
         if not (1 <= rating_val <= 5):
             raise ValueError()
-    except ValueError:
+    except (ValueError, TypeError):
+        if wants_json:
+            return jsonify({"success": False, "message": "Rating must be between 1 and 5."}), 400
         flash("Rating must be an integer between 1 and 5.", "warning")
         return redirect(request.referrer or url_for("index"))
 
-    comment = (request.form.get("comment") or "").strip()
+    comment = (raw_comment or "").strip()
     phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
     acc = account_repo.find_account_by_phone(phone) if phone else None
     if not acc:
+        if wants_json:
+            return jsonify({"success": False, "message": "Account not found."}), 404
         flash("Account not found.", "error")
         return redirect(request.referrer or url_for("index"))
 
@@ -582,13 +594,18 @@ def submit_coach_feedback(trainer_username):
         for b in bookings
     )
     if not eligible:
-        flash("You can only submit a review for an active or completed session with this coach.", "error")
+        msg = "You can only submit a review for an active or completed session with this coach."
+        if wants_json:
+            return jsonify({"success": False, "message": msg}), 400
+        flash(msg, "error")
         return redirect(request.referrer or url_for("index"))
 
     with db_cursor(commit=True) as cur:
         cur.execute("SELECT username FROM trainers WHERE LOWER(username) = LOWER(%s) AND is_approved = TRUE", (t_target,))
         t_row = cur.fetchone()
         if not t_row:
+            if wants_json:
+                return jsonify({"success": False, "message": "Coach not found or not approved."}), 404
             flash("Coach not found or not approved.", "error")
             return redirect(request.referrer or url_for("index"))
         actual_trainer = t_row[0]
@@ -609,10 +626,64 @@ def submit_coach_feedback(trainer_username):
         if avg_row and avg_row[0] is not None:
             cur.execute("UPDATE trainers SET rating = %s WHERE username = %s", (round(float(avg_row[0]), 2), actual_trainer))
 
+        cur.execute(
+            """
+            UPDATE bookings
+            SET feedback_prompt_count = 2,
+                feedback_prompt_last_at = CURRENT_TIMESTAMP
+            WHERE account_id = %s
+              AND LOWER(trainer_username) = LOWER(%s)
+              AND (id = %s OR booking_code = %s OR %s = '')
+            """,
+            (acc["id"], actual_trainer, booking_id, booking_id, booking_id),
+        )
+
+    session["feedback_prompted_this_session"] = booking_id or actual_trainer
     invalidate_cache("reviews:")
     invalidate_cache("coaches:")
+    if wants_json:
+        return jsonify({"success": True, "message": "Thank you! Your feedback has been submitted."})
     flash("Feedback submitted successfully!", "success")
     return redirect(request.referrer or url_for("index"))
+
+
+@login_required
+def dismiss_feedback_prompt():
+    if session.get("role", "guest") != "guest":
+        return jsonify({"success": False, "message": "Only guests/swimmers can dismiss feedback prompts."}), 403
+
+    payload = get_payload()
+    booking_id = str(payload.get("booking_id") or "").strip()
+    if not booking_id:
+        return jsonify({"success": False, "message": "booking_id is required."}), 400
+
+    phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
+    acc = account_repo.find_account_by_phone(phone) if phone else None
+    if not acc:
+        return jsonify({"success": False, "message": "Account not found."}), 404
+
+    booking = booking_repo.get_booking_by_id(booking_id)
+    if not booking or str(booking.get("account_id")) != str(acc["id"]):
+        return jsonify({"success": False, "message": "Booking not found."}), 404
+
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            UPDATE bookings
+            SET feedback_prompt_count = LEAST(COALESCE(feedback_prompt_count, 0) + 1, 2),
+                feedback_prompt_last_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND account_id = %s
+            RETURNING feedback_prompt_count
+            """,
+            (str(booking["id"]), acc["id"]),
+        )
+        row = cur.fetchone()
+
+    session["feedback_prompted_this_session"] = str(booking["id"])
+    return jsonify({
+        "success": True,
+        "feedback_prompt_count": int(row[0]) if row else 1,
+    })
 
 
 @admin_required("Only admin can block trainers.")
@@ -1367,6 +1438,7 @@ def register_general_routes(app):
     app.add_url_rule("/admin/delete_booking/<booking_id>", endpoint="admin_delete_booking", view_func=admin_delete_booking, methods=["POST"])
     app.add_url_rule("/admin/assign_coach/<booking_id>", endpoint="assign_coach", view_func=assign_coach, methods=["POST"])
     app.add_url_rule("/coach/feedback/<trainer_username>", endpoint="submit_coach_feedback", view_func=submit_coach_feedback, methods=["POST"])
+    app.add_url_rule("/api/feedback/dismiss", endpoint="dismiss_feedback_prompt", view_func=dismiss_feedback_prompt, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_trainer/<username>", endpoint="toggle_block_trainer", view_func=toggle_block_trainer, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_student/<phone>", endpoint="toggle_block_student", view_func=toggle_block_student, methods=["POST"])
     app.add_url_rule("/admin/delete_student/<phone>", endpoint="delete_student", view_func=delete_student, methods=["POST"])

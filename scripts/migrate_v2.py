@@ -245,6 +245,8 @@ def create_schema_and_tables(cursor, target_schema):
         resume_type VARCHAR(30),
         original_end_date DATE,
         payment_proof_url TEXT DEFAULT '',
+        feedback_prompt_count INTEGER DEFAULT 0,
+        feedback_prompt_last_at TIMESTAMP,
         last_status_change TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
