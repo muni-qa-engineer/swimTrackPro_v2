@@ -17,28 +17,59 @@
             <p class="mb-4 text-muted" style="font-size: 0.95rem;">
                 <strong>Swimmer:</strong> <span class="text-white fw-bold">{{ student_name }}</span>
             </p>
-        
+
+            {% if credits %}
             <form method="POST" action="{{ url_for('submit_makeup_request') }}">
                 <input type="hidden" name="booking_id" value="{{ booking_id }}">
-        
-                <div class="form-group">
-                    <label for="credit_id" class="form-label">Select Skipped Session</label>
-                    <select id="credit_id" name="credit_id" class="form-control" required style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); color: white;">
+
+                <div class="form-group mb-3">
+                    <label for="credit_id" class="form-label">Select Skipped / Missed Session</label>
+                    <select id="credit_id" name="credit_id" class="form-control" required style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); color: white;" onchange="syncMakeupDateBounds()">
                         {% for credit in credits %}
-                        <option value="{{ credit.id }}">
-                            {{ credit.original_date }}
+                        <option value="{{ credit.id }}" data-min-date="{{ credit.min_date or '' }}" {% if selected_credit_id and (credit.id|string) == selected_credit_id %}selected{% endif %}>
+                            {{ credit.original_date }}{% if credit.notes %} — {{ credit.notes }}{% endif %}
                         </option>
                         {% endfor %}
                     </select>
                 </div>
-        
-                <div class="form-group">
+
+                <div class="form-group mb-3">
                     <label for="requested_date" class="form-label">Select Replacement Date</label>
-                    <input id="requested_date" type="date" name="requested_date" class="form-control" required style="background: rgba(0, 0, 0, 0.4); color: white; color-scheme: dark;">
+                    <input id="requested_date" type="date" name="requested_date" class="form-control" {% if valid_until %}max="{{ valid_until }}"{% endif %} required style="background: rgba(0,0,0,0.4); color: white; color-scheme: dark;">
+                    {% if valid_until %}
+                    <small class="text-muted d-block mt-1">Must be after the missed date and within package validity ({{ valid_until }}).</small>
+                    {% endif %}
                 </div>
-        
-                <button type="submit" class="btn btn-primary w-100 py-3 mt-4">Submit Request</button>
+
+                <div class="d-flex gap-2 mt-4">
+                    <a href="/" class="btn btn-secondary w-50 py-3">Back</a>
+                    <button type="submit" class="btn btn-primary w-50 py-3">Submit Request</button>
+                </div>
             </form>
+            {% else %}
+            <div class="alert alert-info mb-3" style="background: rgba(6, 182, 212, 0.08); border-color: rgba(6, 182, 212, 0.25); color: #bae6fd;">
+                All make-up credits for this booking currently have pending or approved requests.
+            </div>
+            <a href="/calendar?booking={{ booking_id }}" class="btn btn-secondary w-100 py-2.5">Open Calendar</a>
+            {% endif %}
+
+            {% if pending_requests %}
+            <hr class="my-4" style="border-color: rgba(255,255,255,0.08);">
+            <h6 class="text-white fw-bold mb-3"><i class="fa-solid fa-hourglass-half text-warning me-2"></i>Pending Approval</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for req in pending_requests %}
+                <div class="p-3 rounded d-flex justify-content-between align-items-center" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);">
+                    <div style="font-size: 0.85rem;">
+                        <div class="text-white fw-semibold">Replacement: {{ req.requested_date }}</div>
+                        <div class="text-muted small">For missed session: {{ req.original_date }}</div>
+                    </div>
+                    <form method="POST" action="{{ url_for('reject_makeup_request', request_id=req.id) }}" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-warning">Cancel</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -49,4 +80,20 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='common.js') }}"></script>
+<script>
+    function syncMakeupDateBounds() {
+        const sel = document.getElementById('credit_id');
+        const input = document.getElementById('requested_date');
+        if (!sel || !input) return;
+        const opt = sel.options[sel.selectedIndex];
+        const minDate = opt ? opt.getAttribute('data-min-date') : '';
+        if (minDate) {
+            input.min = minDate;
+            if (!input.value || input.value < minDate) {
+                input.value = minDate;
+            }
+        }
+    }
+    document.addEventListener('DOMContentLoaded', syncMakeupDateBounds);
+</script>
 {% endblock %}

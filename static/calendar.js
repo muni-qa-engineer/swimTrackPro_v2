@@ -27,8 +27,8 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         } else {
             dayBookings.forEach(b => {
-                const approvedRequest = (b.makeupRequests || []).find(r => r.status === 'approved');
-                const pendingRequest = (b.makeupRequests || []).find(r => r.status === 'pending');
+                const approvedRequest = (b.makeupRequests || []).find(r => r.status === 'approved' && r.original_date === b.sessionDate);
+                const pendingRequest = (b.makeupRequests || []).find(r => r.status === 'pending' && r.original_date === b.sessionDate);
 
                 let borderClass = 'normal';
                 let statusText = '';
@@ -37,13 +37,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (b.isMakeupSession) {
                     borderClass = 'makeup';
                     statusText = '<span class="badge bg-success-subtle text-success border border-success ms-2"><i class="fa-solid fa-rotate"></i> Make-up</span>';
-                } else if (approvedRequest && approvedRequest.original_date === b.sessionDate) {
+                } else if (approvedRequest) {
                     borderClass = 'skipped';
                     statusText = '<span class="badge bg-warning-subtle text-warning border border-warning ms-2"><i class="fa-solid fa-forward-step"></i> Skipped</span>';
                     completedClass = '';
-                } else if (pendingRequest && pendingRequest.original_date === b.sessionDate) {
+                } else if (pendingRequest) {
                     borderClass = 'pending';
-                    statusText = '<span class="badge bg-warning-subtle text-warning border border-warning ms-2"><i class="fa-solid fa-hourglass-half"></i> Pending Skip</span>';
+                    statusText = '<span class="badge bg-warning-subtle text-warning border border-warning ms-2"><i class="fa-solid fa-hourglass-half"></i> Pending Make-up</span>';
+                    completedClass = '';
+                } else if (b.isSkippedDate) {
+                    borderClass = 'skipped';
+                    statusText = '<span class="badge bg-warning-subtle text-warning border border-warning ms-2"><i class="fa-solid fa-ticket-simple"></i> Make-up Credit</span>';
+                    completedClass = '';
                 } else if (b.completed) {
                     statusText = '<span class="badge bg-secondary-subtle text-secondary border border-secondary ms-2"><i class="fa-solid fa-circle-check"></i> Completed</span>';
                 }
@@ -61,6 +66,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         data-available-makeup-credit-id="${b.availableMakeupCreditId}"
                         data-pending-request-id="${b.pendingRequestId}"
                         data-makeup-used="${b.makeupUsed}"
+                        data-is-skipped-date="${b.isSkippedDate ? 'true' : 'false'}"
+                        data-is-makeup-session="${b.isMakeupSession ? 'true' : 'false'}"
+                        data-original-credit-date="${b.originalCreditDate || ''}"
                         data-session-time="${b.time}"
                     >
                         <div class="d-flex align-items-center gap-3">
@@ -109,6 +117,12 @@ document.addEventListener('DOMContentLoaded', function () {
         // console.log('Calendar bookings loaded:', bookings);
 
         bookings.forEach(booking => {
+            const credits = booking.makeup_credits || [];
+            const requests = booking.makeup_requests || [];
+            const skippedSet = new Set(booking.skipped_dates || []);
+            const attendedSet = new Set(String(booking.attended_sessions || '').split(',').map(s => s.trim()).filter(Boolean));
+            const todayIso = new Date().toISOString().split('T')[0];
+
             // New booking structure stores generated session dates in calendar_dates
             if (Array.isArray(booking.calendar_dates) && booking.calendar_dates.length > 0) {
                 booking.calendar_dates.forEach(dateKey => {
@@ -116,25 +130,52 @@ document.addEventListener('DOMContentLoaded', function () {
                         sessionMap[dateKey] = [];
                     }
 
-                    const dateIndex = booking.calendar_dates.indexOf(dateKey);
-                    const completedCount = booking.completed_classes || 0;
+                    const creditForDate = credits.find(c => c.original_date === dateKey);
+                    const pendingForDate = requests.find(r => r.status === 'pending' && r.original_date === dateKey);
+                    const approvedOrigForDate = requests.find(r => r.status === 'approved' && r.original_date === dateKey);
+                    const approvedTargetForDate = requests.find(r => r.status === 'approved' && r.requested_date === dateKey);
+                    const isSkippedDate = Boolean(creditForDate) || skippedSet.has(dateKey);
+                    const isMakeupSession = Boolean(approvedTargetForDate);
+
+                    let availCreditId = '';
+                    let hasAvailCredit = false;
+                    let origCreditDate = dateKey;
+                    if (creditForDate && creditForDate.status === 'available' && !pendingForDate && !approvedOrigForDate) {
+                        availCreditId = String(creditForDate.id);
+                        hasAvailCredit = true;
+                        origCreditDate = creditForDate.original_date;
+                    } else if (!isSkippedDate && !isMakeupSession && booking.has_available_makeup_credit && booking.available_makeup_credit_id) {
+                        availCreditId = String(booking.available_makeup_credit_id);
+                        hasAvailCredit = true;
+                        const matchingAvail = credits.find(c => String(c.id) === availCreditId);
+                        if (matchingAvail) origCreditDate = matchingAvail.original_date;
+                    }
+
+                    const pendingReqId = pendingForDate ? String(pendingForDate.id) : (booking.pending_request_id && isSkippedDate ? String(booking.pending_request_id) : '');
+                    const isDateCompleted = !isSkippedDate && (
+                        booking.is_completed ||
+                        dateKey < todayIso ||
+                        attendedSet.has(dateKey)
+                    );
 
                     sessionMap[dateKey].push({
                         student: booking.student || booking.student_name || booking.owner_name || 'Swimmer',
                         time: booking.time || booking.session_time || '',
-                        completed: dateIndex < completedCount,
+                        completed: isDateCompleted,
                         bookingId: booking.id || '',
                         sessionDate: dateKey,
-                        // Restore session metadata for Make-Up Session modal
                         package: booking.package || booking.package_name || '',
                         skipRemaining: booking.skip_remaining || 0,
-                        validUntil: booking.valid_until || '',
-                        skipEligible: booking.skip_eligible !== false,
-                        hasAvailableMakeupCredit: booking.has_available_makeup_credit || false,
-                        availableMakeupCreditId: booking.available_makeup_credit_id || '',
-                        pendingRequestId: booking.pending_request_id || '',
-                        makeupUsed: booking.makeup_used || false,
-                        makeupRequests: booking.makeup_requests || []
+                        validUntil: booking.valid_until || booking.end_date || '',
+                        skipEligible: !isSkippedDate && !isMakeupSession && (booking.skip_eligible !== false),
+                        hasAvailableMakeupCredit: hasAvailCredit,
+                        availableMakeupCreditId: availCreditId,
+                        pendingRequestId: pendingReqId,
+                        makeupUsed: Boolean(approvedOrigForDate || isMakeupSession || booking.makeup_used),
+                        isSkippedDate: isSkippedDate,
+                        isMakeupSession: isMakeupSession,
+                        originalCreditDate: origCreditDate,
+                        makeupRequests: requests
                     });
                 });
 
@@ -301,8 +342,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 dayBookings.forEach(b => {
                     // --- Make-Up Session Visual State ---
-                    const approvedRequest = (b.makeupRequests || []).find(r => r.status === 'approved');
-                    const pendingRequest = (b.makeupRequests || []).find(r => r.status === 'pending');
+                    const approvedRequest = (b.makeupRequests || []).find(r => r.status === 'approved' && r.original_date === b.sessionDate);
+                    const pendingRequest = (b.makeupRequests || []).find(r => r.status === 'pending' && r.original_date === b.sessionDate);
 
                     let chipClass = b.completed ? 'completed-session' : '';
                     let statusLabel = '';
@@ -314,21 +355,31 @@ document.addEventListener('DOMContentLoaded', function () {
                                 style="font-size:14px;"><i class="fa-solid fa-rotate"></i></span>
                         `;
                     }
-                    else if (approvedRequest && approvedRequest.original_date === b.sessionDate) {
+                    else if (approvedRequest) {
                         chipClass = chipClass.replace('completed-session', '');
                         chipClass += ' bg-warning-subtle border border-warning';
 
                         statusLabel = `
-                            <span class="ms-auto" title="Skipped"
+                            <span class="ms-auto" title="Skipped (Make-up Scheduled)"
                                 style="font-size:14px;"><i class="fa-solid fa-forward-step"></i></span>
                         `;
                     }
-                    else if (pendingRequest && pendingRequest.original_date === b.sessionDate) {
+                    else if (pendingRequest) {
+                        chipClass = chipClass.replace('completed-session', '');
                         chipClass += ' bg-warning-subtle border border-warning';
 
                         statusLabel = `
-                            <span class="ms-auto" title="Approval Pending"
+                            <span class="ms-auto" title="Make-up Approval Pending"
                                 style="font-size:14px;"><i class="fa-solid fa-hourglass-half"></i></span>
+                        `;
+                    }
+                    else if (b.isSkippedDate) {
+                        chipClass = chipClass.replace('completed-session', '');
+                        chipClass += ' bg-warning-subtle border border-warning';
+
+                        statusLabel = `
+                            <span class="ms-auto" title="Skipped / Missed — Make-up Credit Available"
+                                style="font-size:14px;"><i class="fa-solid fa-ticket-simple"></i></span>
                         `;
                     }
 
@@ -346,6 +397,10 @@ document.addEventListener('DOMContentLoaded', function () {
                             data-available-makeup-credit-id="${b.availableMakeupCreditId}"
                             data-pending-request-id="${b.pendingRequestId}"
                             data-makeup-used="${b.makeupUsed}"
+                            data-is-skipped-date="${b.isSkippedDate ? 'true' : 'false'}"
+                            data-is-makeup-session="${b.isMakeupSession ? 'true' : 'false'}"
+                            data-original-credit-date="${b.originalCreditDate || ''}"
+                            data-session-time="${b.time || ''}"
                         >
                             <div class="d-flex align-items-center justify-content-between w-100">
                                 <div class="calendar-booking-name d-flex align-items-center">
@@ -471,6 +526,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 150);
     });
 
+    if (window.reopenSessionDate && window.reopenSessionDate.length >= 7) {
+        const targetMonth = window.reopenSessionDate.substring(0, 7);
+        if (targetMonth !== currentMonth) {
+            calendarMonthInput.value = targetMonth;
+            const [ry, rm] = targetMonth.split('-').map(Number);
+            renderCalendar(ry, rm - 1);
+            applyCalendarLayout();
+        }
+    }
+
     // Reopen the last edited session after redirect
     setTimeout(() => {
         if (!window.reopenBookingId || !window.reopenSessionDate) {
@@ -556,6 +621,14 @@ document.addEventListener('DOMContentLoaded', function () {
       encodeURIComponent(sessionData.session_date);
 
     const eligible = sessionData.skip_eligible !== 'false';
+    const isSkippedDate =
+      sessionData.is_skipped_date === true ||
+      sessionData.is_skipped_date === 'true' ||
+      sessionData.is_skipped_date === 'True';
+    const isMakeupSession =
+      sessionData.is_makeup_session === true ||
+      sessionData.is_makeup_session === 'true' ||
+      sessionData.is_makeup_session === 'True';
     // Support string and boolean values coming from dataset/JSON.
     const makeupUsed =
       sessionData.makeup_used === true ||
@@ -568,11 +641,20 @@ document.addEventListener('DOMContentLoaded', function () {
     skipButton.style.pointerEvents = '';
     skipButton.style.opacity = '';
 
-    // Completely disable the button when:
-    // 1. Skip limit reached
-    skipButton.disabled = !eligible;
+    // Completely disable the button when skip limit reached or already skipped/make-up
+    skipButton.disabled = !eligible || isSkippedDate || isMakeupSession;
 
-    if (!eligible) {
+    if (isMakeupSession) {
+      skipButton.textContent = 'Make-up Session';
+      skipButton.classList.add('disabled');
+      skipButton.style.pointerEvents = 'none';
+      skipButton.style.opacity = '0.65';
+    } else if (isSkippedDate) {
+      skipButton.textContent = 'Already Skipped';
+      skipButton.classList.add('disabled');
+      skipButton.style.pointerEvents = 'none';
+      skipButton.style.opacity = '0.65';
+    } else if (!eligible) {
       skipButton.textContent = 'Skip Session Exhausted';
 
       // Prevent any click action at the UI level but notify user
@@ -658,17 +740,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.getElementById('makeupCreditId').value =
         sessionData.available_makeup_credit_id;
-      document.getElementById('makeupRequestedDate').value =
-        sessionData.session_date;
 
       const datePicker = document.getElementById('makeupDatePicker');
       const requestedDateInput =
         document.getElementById('makeupRequestedDate');
 
-      // Restrict selectable range
-    datePicker.min = sessionData.session_date;
-    datePicker.max = sessionData.valid_until || '';
-    datePicker.value = sessionData.session_date;
+      // Replacement date must be strictly after the skipped session date AND not in the past
+      const baseOrigStr = sessionData.original_credit_date || sessionData.session_date;
+      const origDt = new Date(baseOrigStr + 'T00:00:00');
+      const nextAfterOrig = new Date(origDt);
+      nextAfterOrig.setDate(nextAfterOrig.getDate() + 1);
+      const todayNow = new Date();
+      todayNow.setHours(0, 0, 0, 0);
+      const minDateObj = nextAfterOrig > todayNow ? nextAfterOrig : todayNow;
+      const fmtIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const minDateStr = fmtIso(minDateObj);
+
+      datePicker.min = minDateStr;
+      datePicker.max = sessionData.valid_until || '';
 
     // ---------------------------------------
     // Build blocked dates for this swimmer
@@ -688,25 +777,39 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (Array.isArray(booking.calendar_dates)) {
             booking.calendar_dates.forEach(date => {
-                if (date !== sessionData.session_date) {
+                if (date !== baseOrigStr) {
                     blockedDates.add(date);
                 }
             });
         } else if (booking.session_date) {
-            if (booking.session_date !== sessionData.session_date) {
+            if (booking.session_date !== baseOrigStr) {
                 blockedDates.add(booking.session_date);
             }
         }
 
-        // Also block approved make-up dates
+        // Also block approved & pending make-up dates
         (booking.makeup_requests || [])
-            .filter(r => r.status === 'approved')
+            .filter(r => r.status === 'approved' || r.status === 'pending')
             .forEach(r => {
                 blockedDates.add(r.requested_date);
             });
     });
 
-    requestedDateInput.value = datePicker.value;
+    // Pick first available non-blocked date >= minDateStr
+    let defaultVal = '';
+    const maxDateStr = datePicker.max || '';
+    const probe = new Date(minDateObj);
+    for (let i = 0; i < 60; i++) {
+        const candidate = fmtIso(probe);
+        if (maxDateStr && candidate > maxDateStr) break;
+        if (!blockedDates.has(candidate)) {
+            defaultVal = candidate;
+            break;
+        }
+        probe.setDate(probe.getDate() + 1);
+    }
+    datePicker.value = defaultVal;
+    requestedDateInput.value = defaultVal;
 
     datePicker.onchange = function () {
         if (blockedDates.has(this.value)) {
@@ -744,8 +847,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const trainerActions = document.getElementById('adminApprovalActions');
-    // const isTrainer = {{ 'true' if role == 'trainer' else 'false' }};
-    const isTrainer = window.currentUserRole === 'trainer';
+    const isTrainer = window.currentUserRole === 'trainer' || window.currentUserRole === 'admin';
 
     if (sessionData.pending_request_id) {
       const undoUrl =
@@ -792,6 +894,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
     } else if (
+      isSkippedDate &&
       hasAvailableCredit &&
       sessionData.available_makeup_credit_id &&
       !makeupUsed
@@ -852,6 +955,12 @@ document.addEventListener('DOMContentLoaded', function () {
         sessionEl.dataset.availableMakeupCreditId,
       pending_request_id:
         sessionEl.dataset.pendingRequestId,
+      is_skipped_date:
+        sessionEl.dataset.isSkippedDate,
+      is_makeup_session:
+        sessionEl.dataset.isMakeupSession,
+      original_credit_date:
+        sessionEl.dataset.originalCreditDate,
       makeup_used:
         sessionEl.dataset.makeupUsed ||
         (sessionEl.textContent.includes('Approved') ? 'true' : 'false')

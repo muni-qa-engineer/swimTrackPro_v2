@@ -337,11 +337,16 @@ def get_trainer_dashboard_data(trainer_username, data=None):
     
     # Custom Trainer Metrics
     # 1. Pending Approvals
+    from repositories import makeup_repo
     pending_pauses = [b for b in user_bookings if b.get('pause_status') == 'Approval Pending']
     pending_payments = [
         b for b in user_bookings
         if (b.get('payment_status') or '').lower() in ('pending_verification', 'pay_later', 'not_paid')
         and (b.get('lifecycle_status') or '').lower() != 'cancelled'
+    ]
+    pending_makeups = [
+        r for r in makeup_repo.list_requests_for_trainer(trainer_username)
+        if str(r.get('status') or '').lower() == 'pending'
     ]
     
     # 2. Earnings and Trends (Monthly)
@@ -492,6 +497,7 @@ def get_trainer_dashboard_data(trainer_username, data=None):
     base_data.update({
         'pending_pauses': pending_pauses,
         'pending_payments': pending_payments,
+        'pending_makeups': pending_makeups,
         'pending_confirmations': pending_confirmations,
         'monthly_earnings': monthly_earnings,
         'monthly_bookings': monthly_bookings,
@@ -671,7 +677,10 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
 
     for booking in user_bookings:
         booking_time = (booking.get('time') or '06:00 AM').strip()
+        skipped_set = _parse_date_tokens(booking.get('skipped_dates'))
         for session_date in booking.get('calendar_dates', []):
+            if session_date in skipped_set:
+                continue
             try:
                 dt = datetime.strptime(session_date, '%Y-%m-%d')
                 session_datetime = datetime.strptime(f"{session_date} {booking_time}", '%Y-%m-%d %I:%M %p')
@@ -734,8 +743,11 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
             student_colors[student_name] = color_classes[color_idx % len(color_classes)]
             color_idx += 1
             
+        skipped_set = _parse_date_tokens(booking.get('skipped_dates'))
         booking_future = []
         for session_date in booking.get('calendar_dates', []):
+            if session_date in skipped_set:
+                continue
             try:
                 session_datetime = datetime.strptime(f"{session_date} {booking_time}", '%Y-%m-%d %I:%M %p')
                 current_time = ist_now.replace(tzinfo=None)
@@ -856,7 +868,10 @@ def _process_common_dashboard_data(user_bookings, user_students, current_role, c
         next_session_dt = ''
         future_dates = []
         for booking in swimmer_bookings:
+            skipped_set = _parse_date_tokens(booking.get('skipped_dates'))
             for session_date in booking.get('calendar_dates', []):
+                if session_date in skipped_set:
+                    continue
                 try:
                     dt = datetime.strptime(session_date, '%Y-%m-%d').date()
                     if dt >= ist_now.date():

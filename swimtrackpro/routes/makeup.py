@@ -129,15 +129,39 @@ def makeup_request_form(booking_id):
         return redirect(url_for("index"))
 
     credits = get_available_makeup_credits(booking_id)
-    if not credits:
+    pending_credit_ids = {
+        r.get("credit_id")
+        for r in (booking.get("makeup_requests") or [])
+        if str(r.get("status", "")).lower() in ("pending", "approved")
+    }
+    redeemable_credits = [c for c in credits if c["id"] not in pending_credit_ids]
+    pending_requests = [
+        r for r in (booking.get("makeup_requests") or [])
+        if str(r.get("status", "")).lower() == "pending"
+    ]
+    if not redeemable_credits and not pending_requests:
         flash("No available make-up credits.")
         return redirect(url_for("index"))
+
+    selected_credit_id = (request.args.get("credit_id") or "").strip()
+    today_ist = datetime.now(_IST).date()
+    for c in redeemable_credits:
+        try:
+            orig_dt = datetime.strptime(str(c["original_date"])[:10], "%Y-%m-%d").date()
+            from datetime import timedelta
+            min_dt = max(today_ist, orig_dt + timedelta(days=1))
+            c["min_date"] = min_dt.strftime("%Y-%m-%d")
+        except Exception:
+            c["min_date"] = today_ist.strftime("%Y-%m-%d")
 
     return render_template(
         "makeup_request.html",
         booking_id=booking_id,
         student_name=booking.get("student") or "",
-        credits=credits,
+        credits=redeemable_credits,
+        pending_requests=pending_requests,
+        selected_credit_id=selected_credit_id,
+        valid_until=booking.get("end_date") or "",
     )
 
 
@@ -154,6 +178,9 @@ def submit_makeup_request():
     if not booking:
         flash("Booking not found.")
         return _get_redirect_target("calendar_page")
+    if not _verify_guest_booking_ownership(booking):
+        flash("Unauthorized action")
+        return redirect(url_for("index"))
 
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -170,11 +197,21 @@ def submit_makeup_request():
             return _get_redirect_target("calendar_page")
 
         original_date = credit_row[0]
+        today_ist = datetime.now(_IST).date()
         try:
             requested_dt = datetime.strptime(requested_date, "%Y-%m-%d").date()
             if requested_dt <= original_date:
                 flash("Replacement date must be after the skipped session date.")
                 return _get_redirect_target("calendar_page")
+            if requested_dt < today_ist:
+                flash("Replacement date cannot be in the past.")
+                return _get_redirect_target("calendar_page")
+            end_str = (booking.get("end_date") or "").strip()
+            if end_str:
+                end_dt = datetime.strptime(end_str[:10], "%Y-%m-%d").date()
+                if requested_dt > end_dt:
+                    flash("Replacement date must be within your package validity period.")
+                    return _get_redirect_target("calendar_page")
         except ValueError:
             flash("Invalid replacement date.")
             return _get_redirect_target("calendar_page")
@@ -235,22 +272,31 @@ def submit_makeup_request():
 
 @login_required
 def approve_makeup_request(request_id):
-    if session.get("role") not in ("trainer", "admin"):
+    role = session.get("role")
+    if role not in ("trainer", "admin"):
         flash("Unauthorized action")
         return redirect(url_for("index"))
 
     with db_cursor(commit=True) as cur:
         cur.execute(
             """
-            SELECT credit_id FROM makeup_requests
-            WHERE id = %s AND status = 'pending' LIMIT 1
+            SELECT mr.credit_id, b.trainer_username
+            FROM makeup_requests mr
+            JOIN bookings b ON b.id = mr.booking_id
+            WHERE mr.id = %s AND mr.status = 'pending' LIMIT 1
             """,
             (request_id,),
         )
         row = cur.fetchone()
         if not row:
             flash("Pending make-up request not found.")
-            return redirect(url_for("calendar_page"))
+            return _get_redirect_target("calendar_page")
+
+        if role == "trainer":
+            trainer_user = (session.get("trainer_username") or session.get("user_name") or "").strip().lower()
+            if (row[1] or "").strip().lower() != trainer_user:
+                flash("Unauthorized action")
+                return redirect(url_for("index"))
 
         cur.execute(
             """
@@ -270,44 +316,47 @@ def approve_makeup_request(request_id):
         )
 
     flash("Make-up request approved successfully.")
-    return redirect(url_for("calendar_page"))
+    return _get_redirect_target("calendar_page")
 
 
 @login_required
 def reject_makeup_request(request_id):
-    if session.get("role") not in ("trainer", "guest", "admin"):
+    role = session.get("role")
+    if role not in ("trainer", "guest", "admin"):
         flash("Unauthorized action")
         return redirect(url_for("index"))
 
     with db_cursor(commit=True) as cur:
-        if session.get("role") == "guest":
-            cur.execute("SELECT booking_id FROM makeup_requests WHERE id = %s", (request_id,))
-            mr = cur.fetchone()
-            if not mr:
-                flash("Request not found")
-                return redirect(url_for("index"))
-            booking = booking_repo.get_booking_by_id(mr[0])
-            if not booking or not _verify_guest_booking_ownership(booking):
-                flash("Unauthorized action")
-                return redirect(url_for("index"))
-
         cur.execute(
             """
-            SELECT credit_id FROM makeup_requests
-            WHERE id = %s AND status = 'pending' LIMIT 1
+            SELECT mr.credit_id, mr.booking_id, b.trainer_username
+            FROM makeup_requests mr
+            JOIN bookings b ON b.id = mr.booking_id
+            WHERE mr.id = %s AND mr.status = 'pending' LIMIT 1
             """,
             (request_id,),
         )
         row = cur.fetchone()
         if not row:
             flash("Pending make-up request not found.")
-            return redirect(url_for("calendar_page"))
+            return _get_redirect_target("calendar_page")
+
+        if role == "guest":
+            booking = booking_repo.get_booking_by_id(row[1])
+            if not booking or not _verify_guest_booking_ownership(booking):
+                flash("Unauthorized action")
+                return redirect(url_for("index"))
+        elif role == "trainer":
+            trainer_user = (session.get("trainer_username") or session.get("user_name") or "").strip().lower()
+            if (row[2] or "").strip().lower() != trainer_user:
+                flash("Unauthorized action")
+                return redirect(url_for("index"))
 
         cur.execute("UPDATE makeup_credits SET status = 'available', used_at = NULL WHERE id = %s", (row[0],))
         cur.execute("DELETE FROM makeup_requests WHERE id = %s", (request_id,))
 
     flash("Pending make-up request has been revoked.")
-    return redirect(url_for("calendar_page"))
+    return _get_redirect_target("calendar_page")
 
 
 def register_makeup_routes(app):

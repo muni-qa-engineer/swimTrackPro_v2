@@ -148,13 +148,24 @@ def _hydrate_rows(cur, raw_rows):
         attended_raw = (r.get("attended_sessions") or "").strip()
         attended_set = {d.strip() for d in attended_raw.split(",") if d.strip()}
 
+        approved_makeup_dates = sorted({
+            req["requested_date"]
+            for req in b_reqs
+            if str(req.get("status", "")).lower() == "approved" and req.get("requested_date")
+        })
+        effective_calendar_dates = list(calendar_dates)
+        for m_date in approved_makeup_dates:
+            if m_date not in effective_calendar_dates:
+                effective_calendar_dates.append(m_date)
+        effective_calendar_dates.sort()
+
         total_classes = len(calendar_dates)
         completed_classes = 0
         booking_time_str = (r.get("session_time") or "06:00 AM").strip()
         is_completed = False
 
         try:
-            for cdate in calendar_dates:
+            for cdate in effective_calendar_dates:
                 if cdate in skipped_dates:
                     continue
                 class_dt = datetime.strptime(f"{cdate} {booking_time_str}", "%Y-%m-%d %I:%M %p")
@@ -165,7 +176,8 @@ def _hydrate_rows(cur, raw_rows):
                     if cdate in attended_set or (not attended_raw and ist_now >= class_end):
                         completed_classes += 1
 
-            remaining_classes = max(total_classes - completed_classes - len(skipped_dates), 0)
+            unredeemed_skips = max(len(skipped_dates) - len(approved_makeup_dates), 0)
+            remaining_classes = max(total_classes - completed_classes - unredeemed_skips, 0)
             is_expired = bool(r["end_date"] and r["end_date"] < ist_now.date())
             ls = (r.get("lifecycle_status") or "booked").lower()
             if ls not in ("paused", "pause_pending"):
@@ -174,7 +186,7 @@ def _hydrate_rows(cur, raw_rows):
                     if r.get("force_completed_classes") is not None:
                         completed_classes = int(r["force_completed_classes"])
                         remaining_classes = 0
-                elif total_classes > 0 and (completed_classes + len(skipped_dates)) >= total_classes:
+                elif total_classes > 0 and (completed_classes + unredeemed_skips) >= total_classes:
                     is_completed = True
                 elif is_expired:
                     is_completed = True
@@ -197,11 +209,35 @@ def _hydrate_rows(cur, raw_rows):
 
         used_credits = sum(1 for c in b_credits if str(c[3]).lower() == "used")
         avail_credits = sum(1 for c in b_credits if str(c[3]).lower() == "available")
+        credit_expired = is_completed or bool(r["end_date"] and r["end_date"] < ist_now.date())
+        raw_available_credits = [
+            {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "created_at": c[4], "notes": c[6] or ""}
+            for c in b_credits if str(c[3]).lower() == "available"
+        ]
+        if credit_expired:
+            available_credits_list = []
+            expired_credits_list = raw_available_credits + [
+                {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "created_at": c[4], "notes": c[6] or ""}
+                for c in b_credits if str(c[3]).lower() == "expired"
+            ]
+        else:
+            available_credits_list = raw_available_credits
+            expired_credits_list = [
+                {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "created_at": c[4], "notes": c[6] or ""}
+                for c in b_credits if str(c[3]).lower() == "expired"
+            ]
+
+        pending_reqs = [req for req in b_reqs if str(req.get("status", "")).lower() == "pending"]
+        req_credit_ids = {req.get("credit_id") for req in b_reqs if str(req.get("status", "")).lower() in ("pending", "approved")}
+        redeemable_credits = [c for c in available_credits_list if c["id"] not in req_credit_ids]
 
         pkg_tier = get_package_tier_info(r.get("package"))
         alloc_pause = int(r.get("allocated_pause_days") or pkg_tier.get("pause_days") or 0)
         used_pause = int(r.get("used_pause_days") or 0)
         avail_pause = max(0, alloc_pause - used_pause)
+        total_skips_allowed = int(pkg_tier.get("total_skips") or 0)
+        skip_remaining = max(0, total_skips_allowed - len(b_credits))
+        used_makeup_dates = list(approved_makeup_dates)
 
         enriched.append({
             "id": bid,
@@ -232,15 +268,31 @@ def _hydrate_rows(cur, raw_rows):
             "package_status": pkg_status_ui,
             "pause_status": pause_status_ui,
             "attended_sessions": attended_raw,
-            "calendar_dates": calendar_dates,
+            "calendar_dates": effective_calendar_dates,
+            "base_calendar_dates": calendar_dates,
             "calendar_dates_override": cal_override,
             "total_classes": total_classes,
             "completed_classes": completed_classes,
             "remaining_classes": remaining_classes,
             "is_completed": is_completed,
+            "valid_until": end_str,
+            "skip_eligible": (not is_completed) and (skip_remaining > 0),
+            "total_skips_allowed": total_skips_allowed,
+            "skip_remaining": skip_remaining,
+            "is_monthly": bool(pkg_tier.get("is_monthly")),
+            "is_long_term": bool(pkg_tier.get("is_long_term")),
+            "available_credits_list": available_credits_list,
+            "expired_credits_list": expired_credits_list,
+            "available_makeup_credits_count": len(available_credits_list),
+            "expired_makeup_credits_count": len(expired_credits_list),
+            "used_makeup_dates": used_makeup_dates,
+            "has_available_makeup_credit": len(redeemable_credits) > 0,
+            "available_makeup_credit_id": str(redeemable_credits[0]["id"]) if redeemable_credits else "",
+            "pending_request_id": str(pending_reqs[0]["id"]) if pending_reqs else "",
+            "makeup_used": bool(used_makeup_dates and not redeemable_credits and not pending_reqs),
             "skipped_dates": sorted(skipped_dates),
             "makeup_credits": [
-                {"id": c[0], "original_date": _fmt_date(c[2]), "status": c[3], "notes": c[6] or ""}
+                {"id": c[0], "original_date": _fmt_date(c[2]), "status": ("expired" if credit_expired and str(c[3]).lower() == "available" else c[3]), "notes": c[6] or ""}
                 for c in b_credits
             ],
             "makeup_requests": b_reqs,
