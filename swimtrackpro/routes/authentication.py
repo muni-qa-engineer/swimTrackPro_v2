@@ -11,7 +11,7 @@ from core.config import Config
 from core.db import db_cursor
 from core.responses import get_payload
 from core.security import check_rate_limit, clean_phone, hash_password, verify_password
-from repositories import account_repo
+from repositories import account_repo, visitor_repo
 from services.cloudinary_service import upload_image
 from services.email_service import (
     send_coach_registration_admin_alert,
@@ -219,6 +219,13 @@ def login():
     session["show_welcome_toast"] = True
     session["welcome_is_first_login"] = is_first_guest
     session["last_activity"] = int(time.time())
+    visitor_repo.record_request_event(
+        "login_success",
+        path="/login",
+        account_id=acc["id"],
+        user_label=acc["owner_name"],
+        role_override="guest",
+    )
     return redirect(url_for("index"))
 
 

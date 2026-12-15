@@ -438,6 +438,41 @@ def create_schema_and_tables(cursor, target_schema):
     )
     """)
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS visitor_events (
+        id SERIAL PRIMARY KEY,
+        visitor_id VARCHAR(64) NOT NULL,
+        visit_session_id VARCHAR(64) DEFAULT '',
+        event_type VARCHAR(30) NOT NULL,
+        path TEXT NOT NULL,
+        referrer_domain VARCHAR(120) DEFAULT 'direct',
+        utm_source VARCHAR(80) DEFAULT '',
+        device_type VARCHAR(20) DEFAULT 'desktop',
+        duration_sec INTEGER DEFAULT 0,
+        is_authenticated BOOLEAN DEFAULT FALSE,
+        account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+        user_label VARCHAR(120) DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS visitor_daily_stats (
+        stat_date DATE NOT NULL,
+        path TEXT NOT NULL,
+        total_views INTEGER DEFAULT 0,
+        unique_visitors INTEGER DEFAULT 0,
+        anon_views INTEGER DEFAULT 0,
+        logged_in_views INTEGER DEFAULT 0,
+        booking_opens INTEGER DEFAULT 0,
+        booking_submits INTEGER DEFAULT 0,
+        login_submits INTEGER DEFAULT 0,
+        total_duration_sec BIGINT DEFAULT 0,
+        leave_count INTEGER DEFAULT 0,
+        PRIMARY KEY (stat_date, path)
+    )
+    """)
+
     # Performance Indexes
     for idx_sql in [
         "CREATE INDEX IF NOT EXISTS idx_accounts_id_number ON accounts(id_number)",
@@ -451,6 +486,9 @@ def create_schema_and_tables(cursor, target_schema):
         "CREATE INDEX IF NOT EXISTS idx_makeup_requests_booking ON makeup_requests(booking_id)",
         "CREATE INDEX IF NOT EXISTS idx_otps_email ON password_reset_otps(LOWER(email))",
         "CREATE INDEX IF NOT EXISTS idx_notices_created ON notices(created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_visitor_events_created ON visitor_events(created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_visitor_events_vid_created ON visitor_events(visitor_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_visitor_events_type_created ON visitor_events(event_type, created_at DESC)",
     ]:
         cursor.execute(idx_sql)
 

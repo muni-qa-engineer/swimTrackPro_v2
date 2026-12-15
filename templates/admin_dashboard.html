@@ -1014,6 +1014,216 @@
 
             <!-- SECTION: Reports & Logs -->
             <div id="section-reports" class="dashboard-section d-none">
+                {% set va = visitor_analytics if visitor_analytics is defined else {} %}
+                {% set va_today = va.get('today', {}) %}
+                {% set va_7d = va.get('last_7d', {}) %}
+                {% set va_30d = va.get('last_30d', {}) %}
+                {% set va_dev = va.get('device_breakdown', {}) %}
+
+                <!-- Website Visitor & Funnel Analytics (Guests + Public Visitors Only) -->
+                <div class="glass-panel mb-4" id="visitorAnalyticsPanel" style="padding: 1.5rem;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <h3 class="font-display mb-1" style="font-size: 1.25rem;">
+                                <i class="fa-solid fa-chart-area text-info me-2"></i>Website Visitor &amp; Funnel Analytics
+                            </h3>
+                            <div class="text-muted small">
+                                Tracks public &amp; swimmer traffic, foreground engagement, and booking conversions (excludes Admin &amp; Coach logins • {{ va.get('retention_days', 30) }}-day detailed log retention, permanent daily totals).
+                            </div>
+                        </div>
+                        <span class="badge rounded-pill" style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.45rem 0.8rem;">
+                            <i class="fa-solid fa-circle me-1" style="font-size: 0.55rem;"></i>{{ va.get('active_now', 0) }} Active Now (5m)
+                        </span>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(6, 182, 212, 0.25);">
+                                <div class="text-muted small mb-1">Today's Visits</div>
+                                <div class="fs-4 fw-bold text-white">{{ va_today.get('views', 0) }}</div>
+                                <div class="small text-info">{{ va_today.get('unique_visitors', 0) }} unique • {{ va_today.get('anon_views', 0) }} public / {{ va_today.get('logged_in_views', 0) }} signed in</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(168, 85, 247, 0.25);">
+                                <div class="text-muted small mb-1">Last 7 / 30 Days</div>
+                                <div class="fs-4 fw-bold text-white">{{ va_7d.get('unique_visitors', 0) }} <span class="fs-6 fw-normal text-muted">/ {{ va_30d.get('unique_visitors', 0) }}</span></div>
+                                <div class="small text-secondary">{{ va_7d.get('views', 0) }} views (7d) • {{ va_30d.get('views', 0) }} views (30d)</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(245, 158, 11, 0.25);">
+                                <div class="text-muted small mb-1">Avg. Active Time (30d)</div>
+                                <div class="fs-4 fw-bold text-white">{{ va_30d.get('avg_duration_sec', 0) }}s</div>
+                                <div class="small text-warning">Single-page bounce: {{ va_30d.get('bounce_rate', 0.0) }}%</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(16, 185, 129, 0.25);">
+                                <div class="text-muted small mb-1">Booking Conversion (30d)</div>
+                                <div class="fs-4 fw-bold text-success">{{ va_30d.get('conversion_rate', 0.0) }}%</div>
+                                <div class="small text-secondary">{{ va_30d.get('booking_submits', 0) }} booked • {{ va_30d.get('booking_opens', 0) }} opened</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 14-Day Visitor Trend + Funnel & Devices -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-lg-8">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08);">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-white small">14-Day Visitor Traffic Trend</span>
+                                    <span class="text-muted" style="font-size: 0.75rem;">Views vs Unique Visitors</span>
+                                </div>
+                                <div style="height: 210px;">
+                                    <canvas id="visitorTrendChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-between" style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08);">
+                                <div>
+                                    <div class="fw-semibold text-white small mb-2">30-Day Swimmer Funnel</div>
+                                    <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Unique Visitors</span><strong class="text-white">{{ va_30d.get('unique_visitors', 0) }}</strong></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Opened Booking Form</span><strong class="text-info">{{ va_30d.get('booking_opens', 0) }}</strong></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Completed Bookings</span><strong class="text-success">{{ va_30d.get('booking_submits', 0) }}</strong></div>
+                                    <div class="d-flex justify-content-between small mb-3"><span class="text-muted">Swimmer Logins</span><strong class="text-warning">{{ va_30d.get('login_submits', 0) }}</strong></div>
+                                </div>
+                                <div class="pt-2 border-top border-secondary border-opacity-25">
+                                    <div class="fw-semibold text-white small mb-2">Device Breakdown (30d)</div>
+                                    <div class="d-flex gap-2 flex-wrap small">
+                                        <span class="badge bg-dark border border-secondary border-opacity-50"><i class="fa-solid fa-mobile-screen me-1 text-info"></i>Mobile: {{ va_dev.get('mobile', 0) }}</span>
+                                        <span class="badge bg-dark border border-secondary border-opacity-50"><i class="fa-solid fa-desktop me-1 text-primary"></i>Desktop: {{ va_dev.get('desktop', 0) }}</span>
+                                        <span class="badge bg-dark border border-secondary border-opacity-50"><i class="fa-solid fa-tablet-screen-button me-1 text-warning"></i>Tablet: {{ va_dev.get('tablet', 0) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Top Pages & Sources -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-lg-6">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.08);">
+                                <div class="fw-semibold text-white small mb-2">Top Pages (30d)</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0">
+                                        <thead>
+                                            <tr><th>Page</th><th>Views</th><th>Unique</th><th>Avg Time</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {% if va.get('top_pages') %}
+                                                {% for p in va.top_pages %}
+                                                <tr>
+                                                    <td><code class="text-info">{{ p.path }}</code></td>
+                                                    <td>{{ p.views }}</td>
+                                                    <td>{{ p.unique_visitors }}</td>
+                                                    <td>{{ p.avg_duration_sec }}s</td>
+                                                </tr>
+                                                {% endfor %}
+                                            {% else %}
+                                                <tr><td colspan="4" class="text-center text-muted small py-3">No page views recorded yet.</td></tr>
+                                            {% endif %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.08);">
+                                <div class="fw-semibold text-white small mb-2">Traffic Sources (30d)</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0">
+                                        <thead>
+                                            <tr><th>Source / UTM</th><th>Visits</th><th>Unique</th><th>Bookings</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {% if va.get('traffic_sources') %}
+                                                {% for s in va.traffic_sources %}
+                                                <tr>
+                                                    <td><span class="badge bg-dark border border-secondary border-opacity-50">{{ s.source }}</span></td>
+                                                    <td>{{ s.visits }}</td>
+                                                    <td>{{ s.unique_visitors }}</td>
+                                                    <td><span class="text-success fw-semibold">{{ s.bookings }}</span></td>
+                                                </tr>
+                                                {% endfor %}
+                                            {% else %}
+                                                <tr><td colspan="4" class="text-center text-muted small py-3">No referrer data recorded yet.</td></tr>
+                                            {% endif %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Visitor Journeys -->
+                    <div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div class="fw-semibold text-white small">Recent Visitor Journeys (Last 30 Days)</div>
+                            <select id="visitorOutcomeFilter" class="form-select form-select-sm" style="width: auto; min-width: 150px;" onchange="filterVisitorJourneys()">
+                                <option value="all">All Outcomes</option>
+                                <option value="Booked">Booked</option>
+                                <option value="Logged In">Logged In</option>
+                                <option value="Opened Book">Opened Book</option>
+                                <option value="Browsed">Browsed Only</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0" id="recentVisitorsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Visitor</th>
+                                        <th>Device</th>
+                                        <th>Source</th>
+                                        <th>Entry &rarr; Exit</th>
+                                        <th>Pages</th>
+                                        <th>Time</th>
+                                        <th>Outcome</th>
+                                        <th>Last Seen (IST)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% if va.get('recent_visitors') %}
+                                        {% for rv in va.recent_visitors %}
+                                        <tr data-outcome="{{ rv.outcome }}">
+                                            <td>
+                                                <span class="fw-semibold text-white">{{ rv.visitor_label }}</span>
+                                                {% if rv.is_authenticated %}
+                                                    <span class="badge bg-info bg-opacity-25 text-info ms-1" style="font-size: 0.65rem;">Swimmer</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary bg-opacity-25 text-secondary ms-1" style="font-size: 0.65rem;">Public</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="small text-muted">{{ rv.device_type }}</td>
+                                            <td class="small">{{ rv.source }}</td>
+                                            <td class="small"><code class="text-info">{{ rv.entry_path }}</code> &rarr; <code class="text-secondary">{{ rv.last_path }}</code></td>
+                                            <td>{{ rv.pages_count }}</td>
+                                            <td>{{ rv.duration_sec }}s</td>
+                                            <td>
+                                                {% if rv.outcome == 'Booked' %}
+                                                    <span class="badge badge-success">Booked</span>
+                                                {% elif rv.outcome == 'Logged In' %}
+                                                    <span class="badge badge-info">Logged In</span>
+                                                {% elif rv.outcome == 'Opened Book' %}
+                                                    <span class="badge badge-warning">Opened Book</span>
+                                                {% else %}
+                                                    <span class="badge bg-dark text-secondary border border-secondary border-opacity-25">Browsed</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="small text-muted">{{ rv.last_seen }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr><td colspan="8" class="text-center text-muted py-3">No visitor journeys recorded yet.</td></tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="glass-panel" style="padding: 1.5rem;">
                     <h3 class="font-display" style="font-size: 1.25rem; margin-bottom: 1.5rem;">System User Activity Audits</h3>
                     <div class="table-responsive">
@@ -2729,6 +2939,54 @@
                 }
             });
         }
+
+        const visitorChartEl = document.getElementById('visitorTrendChart');
+        if (visitorChartEl) {
+            const vaSeries = {{ (visitor_analytics.daily_series if visitor_analytics is defined and visitor_analytics.daily_series is defined else [])|tojson }};
+            new Chart(visitorChartEl, {
+                type: 'line',
+                data: {
+                    labels: vaSeries.map(d => d.label),
+                    datasets: [
+                        {
+                            label: 'Page Views',
+                            data: vaSeries.map(d => d.views),
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.14)',
+                            fill: true,
+                            tension: 0.35
+                        },
+                        {
+                            label: 'Unique Visitors',
+                            data: vaSeries.map(d => d.unique_visitors),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                            fill: false,
+                            tension: 0.35
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', precision: 0, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        window.filterVisitorJourneys = function() {
+            const filterVal = (document.getElementById('visitorOutcomeFilter')?.value || 'all');
+            document.querySelectorAll('#recentVisitorsTable tbody tr[data-outcome]').forEach(row => {
+                const outcome = row.getAttribute('data-outcome') || '';
+                row.style.display = (filterVal === 'all' || outcome === filterVal) ? '' : 'none';
+            });
+        };
 
         window.updateChartData = function(view) {
             if (!window.bookingsChartInstance) return;

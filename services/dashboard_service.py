@@ -12,7 +12,7 @@ from services.pricing_service import get_pricing_config_dict
 def get_admin_dashboard_data(current_user, data=None):
     """Fetch and process data specifically for the Admin dashboard using pooled queries."""
     from core.db import get_db
-    from repositories import booking_repo, notice_repo
+    from repositories import booking_repo, notice_repo, visitor_repo
 
     if data is None:
         all_bookings = booking_repo.list_bookings_for_admin()
@@ -238,12 +238,15 @@ def get_admin_dashboard_data(current_user, data=None):
             if b.get('is_completed'):
                 completed_by_m[sd] += 1
 
+    visitor_analytics = visitor_repo.get_visitor_analytics_summary()
+
     return {
         'trainers': trainers_list,
         'bookings': bookings_data,
         'students': data.get('students', []),
         'today_sessions': today_sessions,
         'activities': activities_list,
+        'visitor_analytics': visitor_analytics,
         'chart_data': chart_data,
         'paused_packages_count': paused_packages_count,
         'auto_resume_today_count': auto_resume_today_count,

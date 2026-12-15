@@ -1541,6 +1541,128 @@
     <script src="{{ url_for('static', filename='js/core/ui.js') }}?v=2.0"></script>
     <script src="{{ url_for('static', filename='js/fileUploader.js') }}?v=1.0"></script>
     <script src="{{ url_for('static', filename='js/app_tour.js') }}?v=20261117_05"></script>
+    {% if session.get('role') not in ('admin', 'trainer') %}
+    <script>
+    (function initStpVisitorAnalytics() {
+        const ENDPOINT = '/api/analytics/event';
+        const PATH = window.location.pathname || '/';
+
+        function getOrCreateStorageId(storage, key, prefix) {
+            try {
+                let val = storage.getItem(key);
+                if (!val) {
+                    val = prefix + ((typeof crypto !== 'undefined' && crypto.randomUUID)
+                        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+                        : (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)));
+                    storage.setItem(key, val);
+                }
+                return val;
+            } catch (_err) {
+                return prefix + Math.random().toString(36).slice(2, 12);
+            }
+        }
+
+        const visitorId = getOrCreateStorageId(window.localStorage, 'stp_vid', 'v_');
+        const visitSessionId = getOrCreateStorageId(window.sessionStorage, 'stp_vsid', 's_');
+        const params = new URLSearchParams(window.location.search || '');
+        const utmSource = (params.get('utm_source') || '').trim().toLowerCase().slice(0, 80);
+
+        globalThis.fetchLater ??= function fetchLater(url, init = {}) {
+            let timeoutHandle;
+            let activated = false;
+            function sendNow() {
+                if (!(init.signal && init.signal.aborted)) {
+                    if ('keepalive' in Request.prototype || init.method !== 'POST' || init.headers) {
+                        fetch(url, Object.assign({}, init, { keepalive: true })).catch(() => {});
+                        activated = true;
+                    } else {
+                        activated = navigator.sendBeacon(url, init.body);
+                    }
+                }
+                destroy();
+            }
+            function destroy() {
+                document.removeEventListener('visibilitychange', sendNow);
+                clearTimeout(timeoutHandle);
+            }
+            if (document.visibilityState === 'hidden') {
+                queueMicrotask(sendNow);
+            } else {
+                document.addEventListener('visibilitychange', sendNow);
+                if (typeof init.activateAfter === 'number' && init.activateAfter >= 0) {
+                    timeoutHandle = setTimeout(sendNow, init.activateAfter);
+                }
+            }
+            if (init.signal) init.signal.addEventListener('abort', destroy);
+            return { get activated() { return activated; } };
+        };
+
+        function getTotalForegroundMs() {
+            const entries = (window.performance && typeof performance.getEntriesByType === 'function')
+                ? performance.getEntriesByType('visibility-state')
+                : [];
+            if (!entries || entries.length === 0) {
+                return window.performance ? performance.now() : 0;
+            }
+            let total = 0;
+            for (let i = 0; i < entries.length; i++) {
+                if (entries[i].name === 'visible') {
+                    const start = entries[i].startTime;
+                    const end = (i + 1 < entries.length) ? entries[i + 1].startTime : performance.now();
+                    total += Math.max(0, end - start);
+                }
+            }
+            return total;
+        }
+
+        function buildPayload(eventType, customPath, durationSec) {
+            return JSON.stringify({
+                event_type: eventType,
+                path: customPath || PATH,
+                visitor_id: visitorId,
+                visit_session_id: visitSessionId,
+                referrer: document.referrer || '',
+                utm_source: utmSource,
+                duration_sec: durationSec || 0
+            });
+        }
+
+        window.trackStpVisitorEvent = function(eventType, customPath) {
+            try {
+                fetch(ENDPOINT, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: buildPayload(eventType || 'page_view', customPath || PATH, 0)
+                }).catch(() => {});
+            } catch (_e) {}
+        };
+
+        window.trackStpVisitorEvent('page_view', PATH);
+
+        let leaveController = null;
+        function scheduleLeaveBeacon() {
+            try {
+                if (leaveController) leaveController.abort();
+                leaveController = new AbortController();
+                const fgSec = Math.max(1, Math.round(getTotalForegroundMs() / 1000));
+                globalThis.fetchLater(ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: buildPayload('page_leave', PATH, fgSec),
+                    signal: leaveController.signal
+                });
+            } catch (_e) {}
+        }
+
+        scheduleLeaveBeacon();
+        const beaconTimer = setInterval(scheduleLeaveBeacon, 10000);
+        window.addEventListener('pagehide', function() {
+            clearInterval(beaconTimer);
+        }, { once: true });
+    })();
+    </script>
+    {% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

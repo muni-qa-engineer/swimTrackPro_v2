@@ -10,7 +10,7 @@ from core.cache import invalidate_cache
 from core.db import db_cursor
 from core.responses import get_payload
 from core.security import clean_phone, hash_password
-from repositories import account_repo, booking_repo, notice_repo, trainer_repo
+from repositories import account_repo, booking_repo, notice_repo, trainer_repo, visitor_repo
 from services.cloudinary_service import delete_image, upload_image
 from services.email_service import send_booking_deleted_alert, send_booking_deleted_email
 from services.pricing_service import get_base_prices, get_package_quote, get_pricing_config_dict, update_base_prices
@@ -684,6 +684,64 @@ def dismiss_feedback_prompt():
         "success": True,
         "feedback_prompt_count": int(row[0]) if row else 1,
     })
+
+
+def track_visitor_event():
+    """Record anonymous & guest swimmer visitor page views, foreground time, and CTAs."""
+    role = (session.get("role") or "").strip().lower()
+    ua = request.headers.get("User-Agent", "")
+    if role in ("admin", "trainer") or visitor_repo.is_bot_user_agent(ua):
+        return jsonify({"success": True, "tracked": False})
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raw_body = request.get_data(as_text=True) or ""
+        try:
+            data = json.loads(raw_body) if raw_body.strip() else {}
+        except Exception:
+            data = {}
+
+    event_type = str(data.get("event_type") or "page_view").strip()
+    if event_type not in ("page_view", "page_leave", "cta_booking"):
+        return jsonify({"success": False, "message": "Invalid event_type."}), 400
+
+    raw_vid = request.cookies.get("stp_vid") or data.get("visitor_id") or ""
+    vid = visitor_repo.resolve_visitor_id(raw_vid, request.remote_addr or "", ua)
+    clean_path = visitor_repo.sanitize_path(data.get("path") or "/")
+    ref_dom = visitor_repo.extract_referrer_domain(
+        data.get("referrer") or request.referrer or "",
+        data.get("utm_source") or "",
+        request.host or "",
+    )
+    utm_src = str(data.get("utm_source") or "").strip().lower()[:80]
+    dev_type = visitor_repo.detect_device_type(ua)
+    is_auth = bool(session.get("user_name")) and role == "guest"
+    acc_id = session.get("account_id") if is_auth else None
+    user_label = (session.get("user_name") or "") if is_auth else ""
+    try:
+        dur_sec = max(0, min(int(float(data.get("duration_sec") or 0)), 7200))
+    except (TypeError, ValueError):
+        dur_sec = 0
+
+    tracked = visitor_repo.record_event(
+        visitor_id=vid,
+        event_type=event_type,
+        path=clean_path,
+        visit_session_id=str(data.get("visit_session_id") or ""),
+        referrer_domain=ref_dom,
+        utm_source=utm_src,
+        device_type=dev_type,
+        duration_sec=dur_sec,
+        is_authenticated=is_auth,
+        account_id=acc_id,
+        user_label=user_label,
+        role=role,
+        user_agent=ua,
+    )
+    resp = jsonify({"success": True, "tracked": bool(tracked)})
+    if not request.cookies.get("stp_vid") and tracked:
+        resp.set_cookie("stp_vid", vid, max_age=365 * 86400, samesite="Lax", httponly=False)
+    return resp
 
 
 @admin_required("Only admin can block trainers.")
@@ -1439,6 +1497,7 @@ def register_general_routes(app):
     app.add_url_rule("/admin/assign_coach/<booking_id>", endpoint="assign_coach", view_func=assign_coach, methods=["POST"])
     app.add_url_rule("/coach/feedback/<trainer_username>", endpoint="submit_coach_feedback", view_func=submit_coach_feedback, methods=["POST"])
     app.add_url_rule("/api/feedback/dismiss", endpoint="dismiss_feedback_prompt", view_func=dismiss_feedback_prompt, methods=["POST"])
+    app.add_url_rule("/api/analytics/event", endpoint="track_visitor_event", view_func=track_visitor_event, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_trainer/<username>", endpoint="toggle_block_trainer", view_func=toggle_block_trainer, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_student/<phone>", endpoint="toggle_block_student", view_func=toggle_block_student, methods=["POST"])
     app.add_url_rule("/admin/delete_student/<phone>", endpoint="delete_student", view_func=delete_student, methods=["POST"])

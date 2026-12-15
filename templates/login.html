@@ -3548,6 +3548,9 @@ document.addEventListener('DOMContentLoaded', initGallery);
     function openQuickBookingModal(preferredPackage = 'Monthly', preferredCoach = '', preferredPersons = null) {
         const modalEl = document.getElementById('quickBookingModal');
         if (!modalEl) return;
+        if (window.trackStpVisitorEvent) {
+            window.trackStpVisitorEvent('cta_booking', window.location.pathname || '/');
+        }
         qbModalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
 
         const pkgSelect = document.getElementById('qbPackage');

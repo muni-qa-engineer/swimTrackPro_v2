@@ -8,7 +8,7 @@ from core.auth import login_required
 from core.db import db_cursor
 from core.responses import get_payload
 from core.security import clean_phone
-from repositories import account_repo, booking_repo, trainer_repo
+from repositories import account_repo, booking_repo, trainer_repo, visitor_repo
 from services.booking_engine import (
     generate_booking_code,
     generate_booking_id,
@@ -313,6 +313,14 @@ def book():
         session["pending_guest_name"] = owner_name
         session["pending_guest_phone"] = owner_phone
         redirect_url = f"/payment_options/{booking_id}"
+
+    visitor_repo.record_request_event(
+        "booking_submitted",
+        path="/book",
+        account_id=acc["id"],
+        user_label=owner_name,
+        role_override=session.get("role") or "guest",
+    )
 
     if _wants_ajax():
         return jsonify({
