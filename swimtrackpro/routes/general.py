@@ -16,6 +16,7 @@ from services.email_service import send_booking_deleted_alert, send_booking_dele
 from services.pricing_service import get_base_prices, get_package_quote, get_pricing_config_dict, update_base_prices
 from services.promotion_service import save_promotion, toggle_promotion_status
 from services.settings_service import get_setting, set_setting
+from services.terms_service import get_terms_metadata, record_user_consent
 
 _ALLOWED_GALLERY_SECTIONS = ("achievements", "coaching", "swimmers")
 
@@ -742,6 +743,38 @@ def track_visitor_event():
     if not request.cookies.get("stp_vid") and tracked:
         resp.set_cookie("stp_vid", vid, max_age=365 * 86400, samesite="Lax", httponly=False)
     return resp
+
+
+@login_required
+def accept_updated_terms():
+    role = str(session.get("role") or "guest").strip().lower()
+    if role not in ("guest", "trainer"):
+        return jsonify({"success": False, "message": "Admin does not require terms acceptance."}), 400
+
+    payload = get_payload()
+    accepted = str(payload.get("accepted") or request.form.get("accepted") or "").strip().lower() in ("true", "1", "yes", "on")
+    if not accepted:
+        return jsonify({"success": False, "message": "Please check the box to accept the Terms & Conditions."}), 400
+
+    meta = get_terms_metadata()
+    ip_addr = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+    ok = record_user_consent(
+        role,
+        version=meta["version"],
+        ip_addr=ip_addr,
+        account_id=session.get("account_id"),
+        phone=session.get("guest_phone") or session.get("phone"),
+        trainer_username=session.get("trainer_username") or session.get("user_name"),
+    )
+    if not ok:
+        return jsonify({"success": False, "message": "Could not update Terms consent record."}), 404
+
+    session["consent_version"] = meta["version"]
+    return jsonify({
+        "success": True,
+        "consent_version": meta["version"],
+        "updated_at": meta["updated_at"],
+    })
 
 
 @admin_required("Only admin can block trainers.")
@@ -1498,6 +1531,7 @@ def register_general_routes(app):
     app.add_url_rule("/coach/feedback/<trainer_username>", endpoint="submit_coach_feedback", view_func=submit_coach_feedback, methods=["POST"])
     app.add_url_rule("/api/feedback/dismiss", endpoint="dismiss_feedback_prompt", view_func=dismiss_feedback_prompt, methods=["POST"])
     app.add_url_rule("/api/analytics/event", endpoint="track_visitor_event", view_func=track_visitor_event, methods=["POST"])
+    app.add_url_rule("/api/terms/accept", endpoint="accept_updated_terms", view_func=accept_updated_terms, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_trainer/<username>", endpoint="toggle_block_trainer", view_func=toggle_block_trainer, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_student/<phone>", endpoint="toggle_block_student", view_func=toggle_block_student, methods=["POST"])
     app.add_url_rule("/admin/delete_student/<phone>", endpoint="delete_student", view_func=delete_student, methods=["POST"])

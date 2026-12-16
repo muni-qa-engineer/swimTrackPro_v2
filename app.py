@@ -10,6 +10,7 @@ from core.db import get_compat_pg_connection, release_request_db
 from repositories import notice_repo
 from routes.api_v1 import api_v1_bp, get_notice_identity
 from services.promotion_service import get_active_promotion
+from services.terms_service import get_terms_metadata, resolve_session_consent_state
 from swimtrackpro.routes.authentication import register_authentication_routes
 from swimtrackpro.routes.bookings import register_bookings_routes
 from swimtrackpro.routes.dashboard import register_dashboard_routes
@@ -76,11 +77,17 @@ def create_app():
             if role and ident
             else {"unread_notices_count": 0, "all_notices": []}
         )
+        terms_meta = get_terms_metadata()
+        skip_terms_overlay = request.path in ("/terms-agreement", "/pages/terms-agreement", "/logout")
+        requires_terms_acceptance = False if skip_terms_overlay else resolve_session_consent_state(session)
         return {
             "active_promotion": promo,
             "unread_notices_count": notice_ctx["unread_notices_count"],
             "all_notices": notice_ctx["all_notices"],
             "current_id_number": session.get("id_number", ""),
+            "terms_version": terms_meta["version"],
+            "terms_updated_at": terms_meta["updated_at"],
+            "requires_terms_acceptance": requires_terms_acceptance,
         }
 
     @application.after_request

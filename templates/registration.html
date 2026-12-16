@@ -365,6 +365,7 @@
                 <div class="modal-header border-bottom border-secondary border-opacity-25">
                     <h5 class="modal-title fw-bold text-white" id="coachTermsModalLabel">
                         <i class="fa-solid fa-file-contract text-info me-2"></i>Platform &amp; Coach Terms &amp; Conditions
+                        <span class="badge bg-info bg-opacity-25 text-info ms-2" style="font-size: 0.72rem;">{{ terms_version|default('v2.0') }} • {{ terms_updated_at|default('16 Dec 2026') }}</span>
                     </h5>
                     <button type="button" class="btn-close btn-close-white" aria-label="Close Agreement" onclick="closeCoachTermsModal()"></button>
                 </div>

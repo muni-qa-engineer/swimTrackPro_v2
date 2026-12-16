@@ -3178,6 +3178,13 @@ document.addEventListener('DOMContentLoaded', initGallery);
 
           <!-- Submit Button & Footer -->
           <div class="d-flex flex-column gap-1.5 pt-1">
+            <input type="hidden" name="require_consent" value="true">
+            <div class="form-check text-start d-flex align-items-start gap-2 px-1 mb-1">
+              <input type="checkbox" class="form-check-input mt-1" id="qbConsentCheck" name="consent_accepted" value="on" required style="cursor: pointer; border-color: #94a3b8;">
+              <label class="form-check-label" for="qbConsentCheck" style="font-size: 0.74rem; color: #334155; line-height: 1.35; cursor: pointer;">
+                I agree to SwimTrackPro's <a href="/terms-agreement" target="_blank" rel="noopener noreferrer" style="color: #0284c7; font-weight: 700; text-decoration: underline;">Terms &amp; Conditions ({{ terms_version|default('v2.0') }})</a> and acknowledge that coaching, water safety, and fee settlements are directly between the Coach and Swimmer/Parent.
+              </label>
+            </div>
             <div id="qbSubmitAlert" class="alert alert-warning d-none py-1.5 px-2.5 small mb-1" role="alert" style="border-radius: 6px; font-size: 0.8rem;"></div>
             <button type="submit" class="btn w-100 py-2.5 fw-bold" id="qbSubmitBtn" style="background: #1e293b; color: #ffffff; border-radius: 8px; font-size: 0.98rem; box-shadow: 0 4px 12px rgba(15,23,42,0.25);">
               <span id="qbSubmitText">📅 Book Your Session</span>
@@ -3185,9 +3192,6 @@ document.addEventListener('DOMContentLoaded', initGallery);
             </button>
             <div class="text-center" style="font-size: 0.75rem; color: #475569; font-weight: 500;">
               Demo class is free. No upfront payment required.
-            </div>
-            <div class="text-center" style="font-size: 0.7rem; color: #64748b; line-height: 1.35;">
-              SwimTrackPro only connects swimmers with independent coaches. By booking, you accept our <a href="/terms-agreement" target="_blank" rel="noopener noreferrer" style="color: #0284c7; font-weight: 600; text-decoration: underline;">Terms &amp; Conditions</a>.
             </div>
           </div>
         </form>
@@ -4407,6 +4411,13 @@ document.addEventListener('DOMContentLoaded', initGallery);
             if (!locVal) {
                 showQbError('Please enter your pool location or society address.');
                 document.getElementById('qbLocation')?.focus();
+                return;
+            }
+
+            const consentCb = document.getElementById('qbConsentCheck');
+            if (consentCb && !consentCb.checked) {
+                showQbError('Please accept the Terms & Conditions to proceed with your booking.');
+                consentCb.focus();
                 return;
             }
 

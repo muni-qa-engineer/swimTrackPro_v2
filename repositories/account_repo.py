@@ -2,6 +2,7 @@
 
 from core.db import get_db
 from core.security import clean_phone
+from services.terms_service import ensure_account_consent_columns
 
 
 def _normalize_name(name):
@@ -12,6 +13,7 @@ def find_account_by_phone(raw_phone):
     phone = clean_phone(raw_phone)
     if len(phone) != 10:
         return None
+    ensure_account_consent_columns()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute("SELECT * FROM accounts WHERE phone = %s", (phone,))
@@ -23,6 +25,7 @@ def find_account_by_phone(raw_phone):
 
 
 def find_account_by_id(account_id):
+    ensure_account_consent_columns()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute("SELECT * FROM accounts WHERE id = %s", (account_id,))
@@ -89,6 +92,7 @@ def get_or_create_guest_account(raw_phone, owner_name, email="", mark_login=Fals
     """Return guest account dict, creating one with an STPS ID if missing."""
     phone = clean_phone(raw_phone)
     clean_name = _normalize_name(owner_name) or "Guest Swimmer"
+    ensure_account_consent_columns()
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute("SELECT * FROM accounts WHERE phone = %s", (phone,))

@@ -46,11 +46,23 @@
                 <div class="text-center mb-5">
                     <span style="font-size: 3rem;">🏊</span>
                     <h2 class="font-display text-primary mt-3" style="font-size: 2rem; font-weight: 800;">SwimTrackPro Platform Terms &amp; Conditions</h2>
-                    <p class="text-muted fw-semibold">Version 2.0 • Technology Marketplace &amp; Intermediary Agreement (Swimmers, Parents &amp; Independent Coaches)</p>
+                    <p class="text-muted fw-semibold mb-2">Technology Marketplace &amp; Intermediary Agreement (Swimmers, Parents &amp; Independent Coaches)</p>
+                    <div class="d-inline-flex flex-wrap justify-content-center gap-2 mt-1">
+                        <span class="badge rounded-pill" style="background: rgba(6, 182, 212, 0.16); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.35); padding: 0.4rem 0.85rem;">
+                            <i class="fa-solid fa-code-branch me-1"></i>Version {{ terms_version|default('v2.0') }}
+                        </span>
+                        <span class="badge rounded-pill" style="background: rgba(255, 255, 255, 0.06); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.14); padding: 0.4rem 0.85rem;">
+                            <i class="fa-regular fa-calendar-check me-1"></i>Last Updated: {{ terms_updated_at|default('16 Dec 2026') }}
+                        </span>
+                    </div>
                     <hr style="width: 60px; margin: 1.5rem auto; border-color: var(--color-primary); border-width: 2px;">
                 </div>
 
                 <div class="terms-content">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom border-secondary border-opacity-25 small">
+                        <span class="text-info fw-semibold">Terms Version: {{ terms_version|default('v2.0') }}</span>
+                        <span class="text-muted">Last Updated: {{ terms_updated_at|default('16 Dec 2026') }}</span>
+                    </div>
                     <div class="terms-highlight-box">
                         <h6 class="text-info fw-bold text-uppercase mb-2" style="letter-spacing: 0.04em; font-size: 0.82rem;">
                             <i class="fa-solid fa-circle-info me-1"></i> Key Summary (Platform Role &amp; Zero Liability)
@@ -133,7 +145,7 @@
                     <p>SwimTrackPro reserves the right, at its sole discretion and without prior notice, to suspend, block, or permanently remove any Coach or Swimmer account for safety concerns, false information, harassment, spam, tampering with platform tools, or conduct harmful to users or the platform.</p>
 
                     <h5>14. Governing Law, Amendments &amp; Grievance Contact</h5>
-                    <p>These Terms &amp; Conditions are governed by the laws of <strong>India</strong>. SwimTrackPro may revise these Terms from time to time; continued use of the website or dashboards constitutes acceptance of the updated version (<strong>v2.0</strong>).</p>
+                    <p>These Terms &amp; Conditions are governed by the laws of <strong>India</strong>. SwimTrackPro may revise these Terms from time to time; continued use of the website or acceptance via prompt constitutes acceptance of the updated version (<strong>{{ terms_version|default('v2.0') }}</strong>, updated <strong>{{ terms_updated_at|default('16 Dec 2026') }}</strong>).</p>
                     <p>For platform misuse reports or technical grievances only, contact <a href="mailto:swimtrackpro.updates@gmail.com" class="text-info text-decoration-none">swimtrackpro.updates@gmail.com</a>.</p>
 
                     <hr style="border-color: rgba(255,255,255,0.08); margin: 2rem 0;">

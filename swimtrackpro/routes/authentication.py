@@ -13,6 +13,7 @@ from core.responses import get_payload
 from core.security import check_rate_limit, clean_phone, hash_password, verify_password
 from repositories import account_repo, visitor_repo
 from services.cloudinary_service import upload_image
+from services.terms_service import get_terms_metadata, get_user_consent_version
 from services.email_service import (
     send_coach_registration_admin_alert,
     send_coach_registration_email,
@@ -115,6 +116,7 @@ def login():
                         session["show_welcome_toast"] = True
                         session["welcome_is_first_login"] = (prior_logins == 0)
                         session["last_activity"] = int(time.time())
+                        session["consent_version"] = get_user_consent_version("trainer", trainer_username=t_user)
                         _log_login_audit("trainer", t_user)
                         return redirect(url_for("index"))
         except Exception as db_err:
@@ -219,6 +221,7 @@ def login():
     session["show_welcome_toast"] = True
     session["welcome_is_first_login"] = is_first_guest
     session["last_activity"] = int(time.time())
+    session["consent_version"] = (acc.get("consent_version") or "").strip() if acc.get("consent_accepted") else ""
     visitor_repo.record_request_event(
         "login_success",
         path="/login",
@@ -297,6 +300,7 @@ def register_trainer():
         max_id = cur.fetchone()[0] or 0
         id_number = f"STPC{max_id + 1:04d}"
         consent_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        terms_ver = get_terms_metadata()["version"]
 
         cur.execute(
             """
@@ -310,7 +314,7 @@ def register_trainer():
                 %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, %s,
-                %s, 'v2.0', CURRENT_TIMESTAMP, %s,
+                %s, %s, CURRENT_TIMESTAMP, %s,
                 5.0, FALSE, FALSE, %s
             )
             """,
@@ -318,7 +322,7 @@ def register_trainer():
                 username, hash_password(password), name, phone, email, whatsapp,
                 experience, qualification, currently_working, residence_location,
                 id_proof, id_proof_url, qual_url,
-                consent_accepted, consent_ip, id_number,
+                consent_accepted, terms_ver, consent_ip, id_number,
             ),
         )
 
@@ -344,7 +348,8 @@ def register_trainer():
 
 
 def terms_agreement_page():
-    return render_template("terms_agreement.html")
+    meta = get_terms_metadata()
+    return render_template("terms_agreement.html", terms_version=meta["version"], terms_updated_at=meta["updated_at"])
 
 
 def forgot_password():

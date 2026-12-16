@@ -19,6 +19,7 @@ from services.email_service import send_booking_alert_email, send_booking_confir
 from services.package_tier_service import get_package_tier_info
 from services.pricing_service import calculate_discounted_fee, get_pricing_config_dict, normalize_package_key
 from services.settings_service import get_setting
+from services.terms_service import get_terms_metadata, record_user_consent
 from services.validation_service import validate_contact_number
 
 _IST = ZoneInfo("Asia/Kolkata")
@@ -178,6 +179,10 @@ def book():
         return _fail_response(phone_err or "Invalid 10-digit mobile number.")
 
     owner_name = (session.get("user_name") or request.form.get("owner_name") or student).strip()
+    require_consent = str(request.form.get("require_consent") or "").strip().lower() in ("true", "1", "yes", "on")
+    consent_accepted = str(request.form.get("consent_accepted") or "").strip().lower() in ("true", "1", "yes", "on")
+    if require_consent and not consent_accepted:
+        return _fail_response("Please read and accept the Terms & Conditions to proceed.")
 
     # Prevent unauthenticated public bookers from colliding with an existing registered phone
     if not session.get("user_name"):
@@ -222,6 +227,12 @@ def book():
     # Resolve or create normalized Account + Student + Client Location
     existing_acc = account_repo.find_account_by_phone(owner_phone)
     acc = existing_acc or account_repo.get_or_create_guest_account(owner_phone, owner_name, email=email, mark_login=False)
+    if consent_accepted and acc:
+        terms_ver = get_terms_metadata()["version"]
+        consent_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        record_user_consent("guest", version=terms_ver, ip_addr=consent_ip, account_id=acc["id"])
+        if session.get("role") == "guest":
+            session["consent_version"] = terms_ver
 
     conflicts = booking_repo.check_slot_conflicts(
         trainer_username=trainer_username,
