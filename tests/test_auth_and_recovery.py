@@ -142,3 +142,18 @@ def test_sliding_five_day_inactivity_session_expiry(client, cleanup_phones):
 
     # Subsequent protected HTML route requires fresh login
     assert client.get("/booking").status_code == 302
+
+
+def test_coach_registration_terms_modal_isolation(client):
+    reg_html = client.get("/register").get_data(as_text=True)
+    assert 'id="coachTermsModal"' in reg_html
+    assert "openCoachTermsModal(event)" in reg_html
+    assert "closeCoachTermsModal()" in reg_html
+    assert "bootstrap.bundle.min.js" in reg_html
+    assert 'id="coachTermsAgreementLink" onclick="openCoachTermsModal(event)"' in reg_html
+
+    terms_html = client.get("/terms-agreement").get_data(as_text=True)
+    assert "closeTermsAgreementView(this)" in terms_html
+
+    landing_html = client.get("/").get_data(as_text=True)
+    assert "const targetPaths = ['/about', '/help', '/about-swimming', '/faq', '/terms-agreement'];" in landing_html

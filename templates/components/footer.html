@@ -111,8 +111,8 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // Apply modal to all these internal pages linked in the footer
-    const targetPaths = ['/about', '/register', '/help', '/about-swimming', '/faq', '/terms-agreement'];
+    // Apply modal only to static informational pages linked in the footer (exclude /register so full registration form JS runs cleanly)
+    const targetPaths = ['/about', '/help', '/about-swimming', '/faq', '/terms-agreement'];
     
     const footerLinks = document.querySelectorAll('footer a');
     footerLinks.forEach(link => {
@@ -144,13 +144,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         const parser = new DOMParser();
                         const doc = parser.parseFromString(html, 'text/html');
                         
-                        // Extract the main content. Prioritize <main>, then a main container, then body.
+                        // Extract the main content. Prioritize <main>, then a main container, then body (strip duplicate footer/modals).
                         let contentToInject = doc.querySelector('main');
                         if (!contentToInject) {
                             contentToInject = doc.querySelector('.container.py-4') || doc.body;
                         }
-                        
-                        modalBody.innerHTML = contentToInject.innerHTML;
+                        const clonedContent = contentToInject.cloneNode(true);
+                        clonedContent.querySelectorAll('footer, .site-footer-section, .modal, script').forEach(el => el.remove());
+
+                        modalBody.innerHTML = clonedContent.innerHTML;
                         
                         // Re-render Mermaid graphs if any exist in the injected content
                         if (window.mermaid && modalBody.querySelector('.mermaid')) {

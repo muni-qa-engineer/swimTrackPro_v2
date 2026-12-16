@@ -145,10 +145,30 @@
                 </div>
 
                 <div class="text-center mt-5">
-                    <button type="button" class="btn btn-primary px-5 py-3" data-bs-dismiss="modal" onclick="if(!this.closest('.modal')) window.location.href='/';">
+                    <button type="button" class="btn btn-primary px-5 py-3" onclick="closeTermsAgreementView(this)">
                         <i class="fa-solid fa-circle-check me-2"></i> Close Agreement
                     </button>
                 </div>
+                <script>
+                function closeTermsAgreementView(btn) {
+                    const parentModal = btn ? btn.closest('.modal') : null;
+                    if (parentModal && typeof bootstrap !== 'undefined') {
+                        const inst = bootstrap.Modal.getInstance(parentModal) || bootstrap.Modal.getOrCreateInstance(parentModal);
+                        inst.hide();
+                        return;
+                    }
+                    if (window.opener && !window.opener.closed) {
+                        window.close();
+                        return;
+                    }
+                    if (window.history.length > 1) {
+                        window.history.back();
+                        return;
+                    }
+                    window.close();
+                    setTimeout(function() { window.location.href = '/'; }, 150);
+                }
+                </script>
                 
             </div>
         </div>
