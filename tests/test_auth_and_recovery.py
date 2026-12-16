@@ -154,6 +154,11 @@ def test_coach_registration_terms_modal_isolation(client):
 
     terms_html = client.get("/terms-agreement").get_data(as_text=True)
     assert "closeTermsAgreementView(this)" in terms_html
+    assert "Version 2.0" in terms_html
+    assert "Technology Intermediary Only" in terms_html
+    assert "drowning/sinking" in terms_html
+    assert "No Intervention in Disputes" in terms_html
 
     landing_html = client.get("/").get_data(as_text=True)
     assert "const targetPaths = ['/about', '/help', '/about-swimming', '/faq', '/terms-agreement'];" in landing_html
+    assert "only connects swimmers with independent coaches" in landing_html

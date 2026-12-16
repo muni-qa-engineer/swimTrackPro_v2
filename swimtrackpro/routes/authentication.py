@@ -310,7 +310,7 @@ def register_trainer():
                 %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, %s,
-                %s, 'v1.0', CURRENT_TIMESTAMP, %s,
+                %s, 'v2.0', CURRENT_TIMESTAMP, %s,
                 5.0, FALSE, FALSE, %s
             )
             """,

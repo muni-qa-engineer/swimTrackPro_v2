@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Coach Terms & Agreement - SwimTrackPro{% endblock %}
+{% block title %}Platform Terms &amp; Conditions - SwimTrackPro{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
@@ -12,11 +12,27 @@
         margin-top: 2rem;
         margin-bottom: 0.75rem;
     }
-    
+
     .terms-content p, .terms-content li {
         color: var(--color-text-secondary);
         font-size: 0.95rem;
         line-height: 1.8;
+    }
+
+    .terms-highlight-box {
+        background: rgba(6, 182, 212, 0.08);
+        border: 1px solid rgba(6, 182, 212, 0.28);
+        border-radius: 14px;
+        padding: 1.25rem 1.35rem;
+        margin-bottom: 1.75rem;
+    }
+
+    .terms-warning-box {
+        background: rgba(239, 68, 68, 0.08);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        border-radius: 12px;
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
     }
 </style>
 {% endblock %}
@@ -26,121 +42,105 @@
     <div class="row justify-content-center">
         <div class="col-12 col-lg-10 col-xl-8 animate-slide-up">
             <div class="glass-panel" style="padding: 3rem;">
-                
+
                 <div class="text-center mb-5">
                     <span style="font-size: 3rem;">🏊</span>
-                    <h2 class="font-display text-primary mt-3" style="font-size: 2rem; font-weight: 800;">SwimTrackPro Coach Agreement</h2>
-                    <p class="text-muted fw-semibold">Version 1.0 (Audit-ready & legally compliant)</p>
+                    <h2 class="font-display text-primary mt-3" style="font-size: 2rem; font-weight: 800;">SwimTrackPro Platform Terms &amp; Conditions</h2>
+                    <p class="text-muted fw-semibold">Version 2.0 • Technology Marketplace &amp; Intermediary Agreement (Swimmers, Parents &amp; Independent Coaches)</p>
                     <hr style="width: 60px; margin: 1.5rem auto; border-color: var(--color-primary); border-width: 2px;">
                 </div>
 
                 <div class="terms-content">
-                    <h5>1. Acceptance of Terms</h5>
-                    <p>By registering as a Coach on SwimTrackPro, I confirm that I have read, understood, and voluntarily agree to comply with these Terms & Agreement. I understand that these terms govern my responsibilities while using the SwimTrackPro platform.</p>
+                    <div class="terms-highlight-box">
+                        <h6 class="text-info fw-bold text-uppercase mb-2" style="letter-spacing: 0.04em; font-size: 0.82rem;">
+                            <i class="fa-solid fa-circle-info me-1"></i> Key Summary (Platform Role &amp; Zero Liability)
+                        </h6>
+                        <ul class="mb-0 ps-3">
+                            <li><strong>Technology Platform Only:</strong> SwimTrackPro is strictly a free digital discovery and scheduling platform that connects Swimmers/Parents with independent Swimming Coaches.</li>
+                            <li><strong>Direct Coaching Relationship:</strong> Coaching sessions, fee payments, non-payments, cancellations, and disputes are strictly direct matters between the Swimmer/Parent and the Coach.</li>
+                            <li><strong>Water &amp; Child Safety Responsibility:</strong> SwimTrackPro does not own, inspect, or supervise any pool or training session. During swimming hours, preventing injury or drowning/sinking is solely the responsibility of the independent Coach and the Parent/Guardian (or adult Swimmer).</li>
+                            <li><strong>No Dispute Intervention:</strong> SwimTrackPro does not intervene in, arbitrate, or compensate for clashes, misconduct, fee defaults, or off-platform incidents between users and coaches.</li>
+                        </ul>
+                    </div>
 
-                    <h5>2. Accuracy of Information</h5>
-                    <p>I certify that all personal, professional, and qualification details provided during registration are true, complete, and accurate.</p>
-                    <p>I agree to promptly update my profile if any information changes.</p>
-                    <p>Providing false, misleading, or fraudulent information may result in suspension or permanent removal from the platform.</p>
+                    <h5>1. Acceptance &amp; Applicability of Terms</h5>
+                    <p>By accessing SwimTrackPro, submitting a booking inquiry, creating a Swimmer/Parent account, or registering as a Coach, you confirm that you have read, understood, and voluntarily agree to be legally bound by these Terms &amp; Conditions. If you are booking on behalf of a minor, you represent that you are the parent or legal guardian and accept full responsibility on the minor's behalf.</p>
 
-                    <h5>3. Professional Conduct</h5>
-                    <p>As a SwimTrackPro Coach, I agree to:</p>
+                    <h5>2. Nature of Service — Free Technology Intermediary Only</h5>
+                    <p>SwimTrackPro operates solely as a free online marketplace and technology intermediary (within the meaning of applicable Indian information technology intermediary laws) providing minimal digital tools—such as coach discovery, slot scheduling, attendance tracking, and communication utilities—to help Swimmers connect with independent Coaches.</p>
+                    <p>SwimTrackPro is <strong>not</strong> a swimming academy, sports club, lifeguard agency, facility operator, or employer. SwimTrackPro does not conduct swimming lessons, inspect pool safety, or control physical training anywhere.</p>
+
+                    <h5>3. Independent Contractor Status (No Employment or Agency)</h5>
+                    <p>All Coaches listed on SwimTrackPro operate strictly on a <strong>principal-to-principal basis as independent third-party service providers</strong>. Nothing in these Terms creates an employment contract, agency, partnership, joint venture, or franchise relationship between SwimTrackPro and any Coach.</p>
+                    <p>Coaches independently decide when to accept or decline bookings, where and how to teach, what fees apply, and how sessions are executed.</p>
+
+                    <h5>4. Direct Contract Between Swimmer/Parent and Coach</h5>
+                    <p>When a Swimmer or Parent connects with a Coach through SwimTrackPro, the actual coaching arrangement—including timing, pool rules, training methods, attendance, safety conduct, and fee settlement—is formed <strong>directly between the Swimmer/Parent and the Coach</strong>. SwimTrackPro is not a party to that coaching contract.</p>
+
+                    <h5>5. Platform Access, Direct Coaching Fees &amp; Non-Payment</h5>
+                    <p>SwimTrackPro currently connects Swimmers and Coaches free of charge as a utility platform. Should SwimTrackPro ever introduce any minimal optional platform/technology access fee in the future, SwimTrackPro's responsibility is strictly limited to that technology fee alone.</p>
                     <ul class="flex flex-col gap-2">
-                        <li>Conduct myself professionally at all times.</li>
-                        <li>Treat every swimmer, parent, guardian, and fellow coach with courtesy and respect.</li>
-                        <li>Maintain appropriate behaviour both inside and outside the swimming facility.</li>
-                        <li>Avoid discrimination, harassment, intimidation, or abusive behaviour of any kind.</li>
+                        <li><strong>Direct Settlement:</strong> All coaching fees (UPI, cash, bank transfer, or package renewals) are arranged and paid directly between the Swimmer/Parent and the Coach. SwimTrackPro is not a bank, payment aggregator, escrow service, or guarantor.</li>
+                        <li><strong>Non-Payment or Refund Issues:</strong> If a Swimmer or Parent fails to pay agreed coaching fees, or if a Swimmer seeks a refund/adjustment from a Coach, the Coach and Swimmer/Parent must resolve and recover those amounts directly between themselves. SwimTrackPro bears zero financial liability for unpaid sessions, disputed charges, or third-party payment failures.</li>
                     </ul>
 
-                    <h5>4. Safety Responsibilities</h5>
-                    <p>I understand that swimmer safety is my highest priority. I agree to:</p>
+                    <h5>6. Aquatic Risks, Child Safety &amp; Drowning Disclaimer</h5>
+                    <div class="terms-warning-box">
+                        <p class="mb-0 text-white" style="font-size: 0.92rem;">
+                            <strong>Important Safety Notice:</strong> Swimming and aquatic activities carry serious, unavoidable risks—including slipping on wet decks, physical strain, sudden medical events, near-drowning, or <strong>drowning/sinking incidents</strong>.
+                        </p>
+                    </div>
                     <ul class="flex flex-col gap-2">
-                        <li>Follow all applicable pool safety rules and operational guidelines.</li>
-                        <li>Ensure swimmers are trained according to their age, skill level, and physical ability.</li>
-                        <li>Never leave swimmers unattended during assigned coaching sessions.</li>
-                        <li>Immediately report unsafe pool conditions or emergencies.</li>
-                        <li>Prioritize safety over training performance whenever necessary.</li>
+                        <li><strong>Sole Responsibility During Swimming Hours:</strong> Continuous in-water supervision, pool depth judgment, emergency/rescue readiness, and child safety during coaching hours rest <strong>100% with the independent Coach and the Parent/Guardian (or adult Swimmer)</strong>.</li>
+                        <li><strong>Zero Platform Presence or Liability:</strong> SwimTrackPro has no physical presence, lifeguards, or safety personnel at apartment, society, private, or public pools. If any swimmer or child suffers injury, illness, sinking/drowning, permanent harm, or loss of life during or outside coaching hours, <strong>SwimTrackPro bears zero legal, financial, or criminal responsibility</strong>; sole accountability rests with the supervising Coach, the Parent/Guardian, and/or the pool operator.</li>
                     </ul>
 
-                    <h5>5. Coaching Ethics</h5>
-                    <p>I agree to:</p>
+                    <h5>7. Swimmer &amp; Parent / Guardian Responsibilities</h5>
+                    <p>By using SwimTrackPro to find or book a Coach, every Swimmer and Parent/Guardian agrees to:</p>
                     <ul class="flex flex-col gap-2">
-                        <li>Provide honest, responsible, and professional coaching.</li>
-                        <li>Promote discipline, sportsmanship, and positive behaviour.</li>
-                        <li>Avoid physical or verbal misconduct.</li>
-                        <li>Never coach while under the influence of alcohol, drugs, or any substance that may impair judgment.</li>
-                        <li>Maintain appropriate professional boundaries.</li>
+                        <li>Independently verify the Coach's identity, swimming competence, and suitability in person before entering water.</li>
+                        <li>Ensure the swimmer (especially minors) is medically fit for strenuous aquatic exercise and disclose any medical condition (such as asthma, epilepsy, heart conditions, or allergies) to the Coach beforehand.</li>
+                        <li>Maintain active parental/guardian supervision around pool premises for minors and follow all society or facility pool rules.</li>
+                        <li>Pay agreed coaching fees directly and fairly on schedule, and communicate schedule changes honestly.</li>
                     </ul>
 
-                    <h5>6. Attendance and Punctuality</h5>
-                    <p>I agree to:</p>
+                    <h5>8. Coach Responsibilities &amp; Code of Conduct</h5>
+                    <p>As an independent Coach on SwimTrackPro, you represent and agree that you will:</p>
                     <ul class="flex flex-col gap-2">
-                        <li>Arrive on time for scheduled coaching sessions.</li>
-                        <li>Notify SwimTrackPro as early as possible if I am unable to attend a scheduled session.</li>
-                        <li>Respect assigned schedules and coaching responsibilities.</li>
+                        <li>Provide true, accurate, and up-to-date identity, qualification, and contact details (fraudulent details result in immediate removal).</li>
+                        <li>Prioritize swimmer safety at all times: assess skill levels before deep-water entry, <strong>never leave minors or beginners unattended</strong>, check pool hazards, and never coach under the influence of alcohol or impairing substances.</li>
+                        <li>Maintain respectful, ethical behavior with swimmers, parents, and fellow coaches, with zero harassment, physical abuse, or misconduct.</li>
+                        <li>Arrive on time for agreed sessions, notify swimmers promptly of unavailability, and record session attendance/reschedules honestly on the platform.</li>
+                        <li>Keep swimmer phone numbers, locations, and personal information strictly confidential for coaching coordination only.</li>
                     </ul>
 
-                    <h5>7. Responsibilities Toward Swimmers</h5>
-                    <p>I agree to:</p>
-                    <ul class="flex flex-col gap-2">
-                        <li>Encourage swimmers positively.</li>
-                        <li>Respect each swimmer’s learning pace.</li>
-                        <li>Avoid unrealistic promises regarding performance or competition results.</li>
-                    </ul>
+                    <h5>9. No Intervention in Disputes, Clashes &amp; Third-Party Conduct</h5>
+                    <p>Because SwimTrackPro only provides digital connection tools, <strong>SwimTrackPro will not intervene in, mediate, investigate legally, or compensate for</strong> any clashes, personal disputes, verbal/physical altercations, negligence, property damage, missed classes, or payment disagreements between Coaches and Swimmers/Parents or pool authorities.</p>
+                    <p>While users may report abusive accounts via support for platform moderation, SwimTrackPro's role is strictly limited to suspending or removing violating accounts from the website.</p>
 
-                    <h5>8. Platform Usage</h5>
-                    <p>I agree to use SwimTrackPro responsibly. I shall not:</p>
-                    <ul class="flex flex-col gap-2">
-                        <li>Misuse platform features.</li>
-                        <li>Manipulate bookings, attendance, payments, or schedules.</li>
-                        <li>Access information belonging to other coaches without authorization.</li>
-                    </ul>
+                    <h5>10. Onboarding Checks &amp; "As Is" Platform Disclaimer</h5>
+                    <p>Any profile photo, ID number, qualification upload, or "Approved" badge on SwimTrackPro reflects only basic account review and does <strong>not</strong> represent police verification, government accreditation, safety certification, or an endorsement of any Coach or Swimmer.</p>
+                    <p>The SwimTrackPro website, notifications, calendars, and analytics are provided on an <strong>"as is" and "as available"</strong> basis without warranties of any kind—including uninterrupted uptime, notification delivery timing, or fitness for a particular purpose.</p>
 
-                    <h5>9. Confidentiality</h5>
-                    <p>I understand that I may have access to confidential information. I agree to:</p>
-                    <ul class="flex flex-col gap-2">
-                        <li>Keep all personal information confidential.</li>
-                        <li>Use platform data only for authorized coaching purposes.</li>
-                    </ul>
+                    <h5>11. Limitation of Liability</h5>
+                    <p>To the maximum extent permitted under applicable law, SwimTrackPro and its owners, founders, developers, contributors, and affiliates shall <strong>never be liable</strong> for any direct, indirect, incidental, special, punitive, or consequential damages—including bodily injury, drowning/sinking, death, medical expenses, emotional distress, unpaid fees, property loss, or third-party actions—arising out of or connected with coaching services or platform use.</p>
+                    <p>In any circumstance where SwimTrackPro is found legally liable despite the foregoing, total aggregate liability shall not exceed the platform fee (if any) actually paid by the claimant directly to SwimTrackPro (which is ₹0 for free platform access).</p>
 
-                    <h5>10. Loyalty and Conflict of Interest</h5>
-                    <p>While working through SwimTrackPro, I agree to:</p>
-                    <ul class="flex flex-col gap-2">
-                        <li>Act in the best interests of the swimmers and the platform.</li>
-                        <li>Avoid actions that intentionally harm the reputation of SwimTrackPro.</li>
-                    </ul>
+                    <h5>12. Indemnification</h5>
+                    <p>Every Swimmer, Parent/Guardian, and Coach agrees to <strong>indemnify, defend, and hold harmless SwimTrackPro</strong> and its operators from any claims, demands, medical claims, police complaints, regulatory fines, legal costs, or damages brought by any third party (including family members, pool societies, or authorities) resulting from your coaching sessions, pool supervision lapses, non-payment, misconduct, or violation of these Terms.</p>
 
-                    <h5>11. Equipment and Facilities</h5>
-                    <p>I agree to use pool facilities and training equipment responsibly and report damaged or unsafe equipment immediately.</p>
+                    <h5>13. Platform Misuse &amp; Account Termination</h5>
+                    <p>SwimTrackPro reserves the right, at its sole discretion and without prior notice, to suspend, block, or permanently remove any Coach or Swimmer account for safety concerns, false information, harassment, spam, tampering with platform tools, or conduct harmful to users or the platform.</p>
 
-                    <h5>12. Compliance with Laws and Policies</h5>
-                    <p>I agree to comply with all applicable local laws, swimming pool rules, child safety requirements, and SwimTrackPro operational policies.</p>
+                    <h5>14. Governing Law, Amendments &amp; Grievance Contact</h5>
+                    <p>These Terms &amp; Conditions are governed by the laws of <strong>India</strong>. SwimTrackPro may revise these Terms from time to time; continued use of the website or dashboards constitutes acceptance of the updated version (<strong>v2.0</strong>).</p>
+                    <p>For platform misuse reports or technical grievances only, contact <a href="mailto:swimtrackpro.updates@gmail.com" class="text-info text-decoration-none">swimtrackpro.updates@gmail.com</a>.</p>
 
-                    <h5>13. Child Protection</h5>
-                    <p>I understand that many swimmers may be minors. I agree to:</p>
-                    <ul class="flex flex-col gap-2">
-                        <li>Treat every child with dignity, patience, and respect.</li>
-                        <li>Avoid any behaviour that could reasonably be considered inappropriate or unsafe.</li>
-                        <li>Provide physical assistance only when necessary for instruction or safety.</li>
-                    </ul>
+                    <hr style="border-color: rgba(255,255,255,0.08); margin: 2rem 0;">
 
-                    <h5>14. Media and Photographs</h5>
-                    <p>I understand that SwimTrackPro may use photographs or videos taken during coaching activities for educational, promotional, or marketing purposes where appropriate permissions have been obtained.</p>
-
-                    <h5>15. Limitation of Responsibility</h5>
-                    <p>I understand that swimming is a physical activity that carries inherent risks. While I am responsible for providing safe coaching practices, I cannot guarantee the prevention of every injury or unforeseen incident. I am expected to exercise reasonable care at all times.</p>
-
-                    <h5>16. Account Suspension or Termination</h5>
-                    <p>SwimTrackPro reserves the right to suspend or terminate my coach account if I provide false information, violate safety requirements, engage in misconduct, repeatedly fail to fulfill coaching responsibilities, or damage the reputation of SwimTrackPro.</p>
-
-                    <h5>17. Amendments</h5>
-                    <p>I understand that SwimTrackPro may update these Terms & Agreement from time to time. Continued use of the platform constitutes acceptance of the revised terms.</p>
-
-                    <hr style="border-color: rgba(255,255,255,0.05); margin: 2rem 0;">
-
-                    <h5 class="text-center font-display mt-3" style="color: var(--color-primary);">Declaration</h5>
+                    <h5 class="text-center font-display mt-3" style="color: var(--color-primary);">Mutual Platform Declaration</h5>
                     <p class="text-center" style="font-style: italic;">
-                        "I confirm that I have carefully read this Coach Terms & Agreement, understand my professional responsibilities, and agree to comply with all terms. I acknowledge that failure to comply may result in suspension or termination of my account."
+                        "I acknowledge that SwimTrackPro is strictly a free technology platform connecting independent Coaches with Swimmers/Parents. SwimTrackPro does not supervise swimming sessions, handle fee recovery, or intervene in personal/service disputes, and bears zero liability for aquatic safety, injuries, drowning incidents, or payment defaults."
                     </p>
                 </div>
 
@@ -169,7 +169,7 @@
                     setTimeout(function() { window.location.href = '/'; }, 150);
                 }
                 </script>
-                
+
             </div>
         </div>
     </div>
