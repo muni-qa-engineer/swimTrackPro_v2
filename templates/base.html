@@ -703,12 +703,7 @@
         {% endblock %}
     </main>
     
-    {% block footer %}
-    {% if not session.get('user_name') %}
-    <!-- Footer Component (Only displayed when user is not logged in) -->
-    {% include 'components/footer.html' %}
-    {% endif %}
-    {% endblock %}
+    {% block footer %}{% endblock %}
 
     {% if session.get('user_name') %}
         {% include 'components/id_card_modal.html' %}

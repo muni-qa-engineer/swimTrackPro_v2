@@ -162,3 +162,8 @@ def test_coach_registration_terms_modal_isolation(client):
     landing_html = client.get("/").get_data(as_text=True)
     assert "const targetPaths = ['/about', '/help', '/about-swimming', '/faq', '/terms-agreement'];" in landing_html
     assert "only connects swimmers with independent coaches" in landing_html
+    assert "site-footer-section" in landing_html
+
+    for non_landing_route in ("/register", "/booking", "/terms-agreement", "/about", "/faq"):
+        page_html = client.get(non_landing_route).get_data(as_text=True)
+        assert "site-footer-section" not in page_html, f"Footer must not render on {non_landing_route}"

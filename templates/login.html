@@ -3198,6 +3198,12 @@ document.addEventListener('DOMContentLoaded', initGallery);
 </div>
 {% endblock %}
 
+{% block footer %}
+    {% if not session.get('user_name') %}
+        {% include 'components/footer.html' %}
+    {% endif %}
+{% endblock %}
+
 {% block extra_js %}
 <script>
     window.SWIMTRACK_PRICING_CONFIG = {{ pricing_config|tojson|safe if pricing_config else '{}' }};
