@@ -11,7 +11,7 @@ from core.security import clean_phone
 from repositories import booking_repo
 from services.booking_engine import parse_selected_days
 from services.email_service import send_booking_deleted_alert, send_booking_deleted_email
-from services.settings_service import get_setting
+from swimtrackpro.routes.bookings import _reschedule_remaining_dates, shift_end_date
 
 _IST = ZoneInfo("Asia/Kolkata")
 _WEEKDAY_MAP = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
@@ -287,32 +287,36 @@ def force_pause_booking(booking_id):
     auto_resume_date = auto_resume_dt.strftime("%Y-%m-%d")
 
     calendar_dates = booking.get("calendar_dates", [])
-    completed_dates = [d for d in calendar_dates if d < today_str][:classes_done]
+    skipped_dates = set(booking.get("skipped_dates") or [])
+    attended_set = {d.strip() for d in str(booking.get("attended_sessions") or "").split(",") if d.strip()}
+    unredeemed_skips = max(len(skipped_dates) - len(booking.get("used_makeup_dates") or []), 0)
     total_expected = len(calendar_dates) if calendar_dates else (classes_done + 8)
-    remaining_count = max(total_expected - classes_done, 1)
+    remaining_count = max(total_expected - classes_done - unredeemed_skips, 0)
+    if remaining_count <= 0:
+        return _fail("All sessions in this package are already completed.", status=400)
 
-    valid_days = {_WEEKDAY_MAP[d] for d in parse_selected_days(booking.get("selected_days", "")) if d in _WEEKDAY_MAP}
-    holidays = get_setting("public_holidays", ["2026-08-15", "2026-10-02", "2026-12-25"])
-    closures = get_setting("pool_closures", [])
+    attended_past = [d for d in calendar_dates if d in attended_set and d <= today_str and d not in skipped_dates]
+    other_past = [d for d in calendar_dates if d < today_str and d not in attended_set and d not in skipped_dates]
+    candidates = attended_past + other_past
+    if len(candidates) < classes_done and today_str in calendar_dates and today_str not in skipped_dates and today_str not in candidates:
+        candidates.append(today_str)
+    completed_dates = sorted(candidates[:classes_done])
 
-    rescheduled = []
-    temp = auto_resume_dt
-    while len(rescheduled) < remaining_count:
-        if not valid_days or temp.weekday() in valid_days:
-            ds = temp.strftime("%Y-%m-%d")
-            if ds not in holidays and ds not in closures:
-                rescheduled.append(ds)
-        temp += timedelta(days=1)
-        if (temp - auto_resume_dt).days > 730:
-            break
+    new_calendar, cal_end = _reschedule_remaining_dates(
+        completed_dates, auto_resume_dt, remaining_count, booking.get("selected_days", "")
+    )
+    base_orig_end = booking.get("original_end_date") or booking.get("end_date") or today_str
+    prior_used = int(booking.get("used_pause_days") or 0)
+    shifted_end = shift_end_date(base_orig_end, prior_used + pause_days, auto_resume_date)
+    new_end_date = max(shifted_end, cal_end)
 
-    new_calendar = completed_dates + rescheduled
-    new_end_date = new_calendar[-1] if new_calendar else auto_resume_date
     performed_by = session.get("user_name") or session.get("trainer_username") or role
     student_name = booking.get("student") or "Swimmer"
     pause_reason = f"Force Paused by {role.title()}" + (f": {notes}" if notes else "")
     new_fee = int(amount_collected) if amount_collected > 0 else int(booking.get("fee") or 0)
-    new_ps = "paid" if amount_collected > 0 else (booking.get("payment_status") or "paid")
+    existing_ps = (booking.get("payment_status") or "not_paid").strip().lower()
+    new_ps = existing_ps
+    synced_attended = ",".join(completed_dates)
 
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -334,6 +338,7 @@ def force_pause_booking(booking_id):
                 paused_days = %s,
                 pause_reason = %s,
                 pause_other_reason = %s,
+                attended_sessions = %s,
                 calendar_dates_override = %s,
                 end_date = %s,
                 original_end_date = COALESCE(original_end_date, %s),
@@ -345,7 +350,7 @@ def force_pause_booking(booking_id):
             """,
             (
                 today_str, auto_resume_date, auto_resume_date, pause_days,
-                pause_reason, notes, ",".join(new_calendar), new_end_date,
+                pause_reason, notes, synced_attended, ",".join(new_calendar), new_end_date,
                 booking.get("end_date"), remaining_count, new_fee, new_ps, str(booking_id),
             ),
         )

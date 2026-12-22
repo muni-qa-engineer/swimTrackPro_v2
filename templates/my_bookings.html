@@ -586,12 +586,12 @@
                                                   {% endif %}
                                               </div>
                                               
-                                              {% if (b.pause_status in ('Paused', 'PAUSED') or role != 'trainer') and b.package in ('Monthly', 'Custom') and not b.is_completed and not b.delete_requested and (b.completed_classes or 0) > 0 and (b.remaining_classes or 0) > 0 %}
-                                                  {% if b.pause_status == 'Paused' or b.pause_status == 'PAUSED' %}
-                                                      <button type="button" class="btn btn-primary w-100 py-2.5" onclick="showResumeModal('{{ b.id }}')">
-                                                          <i class="fa-solid fa-play"></i> Resume Package
-                                                      </button>
-                                                  {% elif b.pause_status == 'Approval Pending' %}
+                                              {% if b.pause_status in ('Paused', 'PAUSED') and not b.is_completed and not b.delete_requested and (b.remaining_classes or 0) > 0 %}
+                                                  <button type="button" class="btn btn-primary w-100 py-2.5" onclick="showResumeModal('{{ b.id }}')">
+                                                      <i class="fa-solid fa-play"></i> Resume Package
+                                                  </button>
+                                              {% elif role != 'trainer' and b.package in ('Monthly', 'Custom') and not b.is_completed and not b.delete_requested and (b.completed_classes or 0) > 0 and (b.remaining_classes or 0) > 0 %}
+                                                  {% if b.pause_status == 'Approval Pending' %}
                                                       <button type="button" class="btn btn-outline w-100 py-2.5" disabled>
                                                           <i class="fa-solid fa-hourglass"></i> Approval Pending
                                                       </button>
@@ -878,8 +878,8 @@
 
                     <div class="form-group mb-3" id="forcePauseDaysGroup" style="display: none;">
                         <label for="forcePauseDays" class="form-label" style="font-size: 0.85rem; font-weight: 600;">Pause Duration (Days) <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control" id="forcePauseDays" name="pause_days" min="1" max="90" value="7" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: var(--radius-sm);">
-                        <small class="text-muted" style="font-size: 0.75rem;">Days to pause before auto-resuming (default: 7 days).</small>
+                        <input type="number" class="form-control" id="forcePauseDays" name="pause_days" min="1" max="365" value="7" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: var(--radius-sm);">
+                        <small class="text-muted" style="font-size: 0.75rem;">Includes today; auto-resumes at 12:00 AM after the pause window and extends the end date accordingly.</small>
                     </div>
 
                     <div class="form-group mb-3">

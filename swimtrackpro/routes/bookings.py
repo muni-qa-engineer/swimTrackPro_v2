@@ -111,6 +111,15 @@ def _compute_package_dates_and_fee(package_raw, start_date_str, end_date_str, se
     }, None
 
 
+def shift_end_date(date_str, delta_days, fallback_str):
+    """Shift a YYYY-MM-DD date string by delta_days calendar days cleanly."""
+    try:
+        dt = datetime.strptime(str(date_str or "")[:10], "%Y-%m-%d").date()
+        return (dt + timedelta(days=int(delta_days or 0))).strftime("%Y-%m-%d")
+    except ValueError:
+        return fallback_str
+
+
 def _reschedule_remaining_dates(completed_dates, resume_dt, remaining_count, selected_days):
     valid_days = {_WEEKDAY_MAP[d] for d in parse_selected_days(selected_days) if d in _WEEKDAY_MAP}
     rescheduled = []
@@ -604,7 +613,11 @@ def pause_booking():
     if remaining_count <= 0:
         return jsonify({"success": False, "error": "All classes are already completed."}), 400
 
-    new_calendar, new_end_date = _reschedule_remaining_dates(completed_dates, auto_resume_dt, remaining_count, booking.get("selected_days", ""))
+    new_calendar, cal_end = _reschedule_remaining_dates(completed_dates, auto_resume_dt, remaining_count, booking.get("selected_days", ""))
+    base_orig_end = booking.get("original_end_date") or booking.get("end_date") or auto_resume_date
+    prior_used = int(booking.get("used_pause_days") or 0)
+    shifted_end = shift_end_date(base_orig_end, prior_used + requested_days, auto_resume_date)
+    new_end_date = max(shifted_end, cal_end)
 
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -686,7 +699,7 @@ def resume_booking():
         start_dt = current_date
 
     scheduled_days = int(booking.get("paused_days") or 0)
-    actual_days = max(1, (current_date - start_dt).days)
+    actual_days = max(0, (current_date - start_dt).days)
     if scheduled_days > 0:
         actual_days = min(actual_days, scheduled_days)
         refund_days = max(0, scheduled_days - actual_days)
@@ -694,12 +707,25 @@ def resume_booking():
         refund_days = 0
 
     calendar_dates = booking.get("calendar_dates", [])
-    completed_dates = [d for d in calendar_dates if d < today_str]
-    remaining_count = int(booking.get("remaining_classes_at_pause") or max(len(calendar_dates) - len(completed_dates), 0))
+    skipped_dates = set(booking.get("skipped_dates") or [])
+    attended_set = {d.strip() for d in str(booking.get("attended_sessions") or "").split(",") if d.strip()}
+    unredeemed_skips = max(len(skipped_dates) - len(booking.get("used_makeup_dates") or []), 0)
+    completed_dates = [
+        d for d in calendar_dates
+        if d not in skipped_dates and (d < today_str or d in attended_set)
+    ]
+    remaining_count = int(
+        booking.get("remaining_classes_at_pause")
+        or max(len(calendar_dates) - len(completed_dates) - unredeemed_skips, 0)
+    )
     if remaining_count <= 0:
         return jsonify({"success": False, "error": "No remaining sessions to reschedule."}), 400
 
-    new_calendar, new_end_date = _reschedule_remaining_dates(completed_dates, current_date, remaining_count, booking.get("selected_days", ""))
+    new_calendar, cal_end = _reschedule_remaining_dates(completed_dates, current_date, remaining_count, booking.get("selected_days", ""))
+    base_orig_end = booking.get("original_end_date") or booking.get("end_date") or today_str
+    prior_used = int(booking.get("used_pause_days") or 0)
+    shifted_end = shift_end_date(base_orig_end, prior_used + actual_days, today_str)
+    new_end_date = max(shifted_end, cal_end)
 
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -708,7 +734,7 @@ def resume_booking():
             SET lifecycle_status = 'active',
                 used_pause_days = COALESCE(used_pause_days, 0) + %s,
                 auto_resume_date = NULL,
-                pause_end_date = NULL,
+                pause_end_date = %s,
                 calendar_dates_override = %s,
                 end_date = %s,
                 remaining_classes_at_pause = NULL,
@@ -716,7 +742,7 @@ def resume_booking():
                 last_status_change = CURRENT_TIMESTAMP
             WHERE id = %s
             """,
-            (actual_days, ",".join(new_calendar), new_end_date, booking_id),
+            (actual_days, today_str, ",".join(new_calendar), new_end_date, booking_id),
         )
         cur.execute(
             """

@@ -169,6 +169,8 @@ def _hydrate_rows(cur, raw_rows):
         booking_time_str = (r.get("session_time") or "06:00 AM").strip()
         is_completed = False
 
+        pause_start_str = _fmt_date(r.get("pause_start_date"))
+        was_paused = int(r.get("pause_count") or 0) > 0 or bool(r.get("resume_type"))
         try:
             for cdate in effective_calendar_dates:
                 if cdate in skipped_dates:
@@ -176,9 +178,14 @@ def _hydrate_rows(cur, raw_rows):
                 class_dt = datetime.strptime(f"{cdate} {booking_time_str}", "%Y-%m-%d %I:%M %p")
                 class_end = class_dt + timedelta(hours=1)
                 if cdate < today_str:
-                    completed_classes += 1
+                    # After a package is paused/resumed, dates on/after pause_start require Coach attendance confirmation
+                    if was_paused and pause_start_str and cdate >= pause_start_str:
+                        if cdate in attended_set:
+                            completed_classes += 1
+                    else:
+                        completed_classes += 1
                 elif cdate == today_str:
-                    if cdate in attended_set or (not attended_raw and ist_now >= class_end):
+                    if cdate in attended_set or (not attended_raw and not was_paused and ist_now >= class_end):
                         completed_classes += 1
 
             unredeemed_skips = max(len(skipped_dates) - len(approved_makeup_dates), 0)
@@ -523,7 +530,9 @@ def auto_resume_expired_pauses(cooldown_seconds=60):
             """
             UPDATE bookings
             SET lifecycle_status = 'active',
+                used_pause_days = COALESCE(used_pause_days, 0) + COALESCE(paused_days, 0),
                 pause_end_date = %s,
+                remaining_classes_at_pause = NULL,
                 resume_type = 'auto',
                 last_status_change = CURRENT_TIMESTAMP
             WHERE lifecycle_status = 'paused'

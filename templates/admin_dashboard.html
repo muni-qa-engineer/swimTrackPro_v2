@@ -680,13 +680,19 @@
                                             </button>
                                         </form>
 
-                                        {% if b_status == 'active' %}
+                                        {% if b_status == 'active' or booking.pause_status in ('Paused', 'PAUSED') %}
                                         <div class="dropdown d-inline-block align-middle ms-1">
                                             <button class="btn btn-outline d-flex align-items-center justify-content-center" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Active Booking Options" style="font-size: 0.85rem; padding: 0.35rem 0.6rem; border-radius: var(--radius-full); border-color: rgba(255,255,255,0.2); color: #cbd5e1; height: 32px; width: 32px;">
                                                 <i class="fa-solid fa-ellipsis-vertical"></i>
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="background: rgba(24, 24, 27, 0.96); border: 1px solid rgba(255,255,255,0.1); font-size: 0.82rem; min-width: 170px;">
-                                                {% if booking.pause_status not in ('Paused', 'PAUSED') %}
+                                                {% if booking.pause_status in ('Paused', 'PAUSED') %}
+                                                <li>
+                                                    <a class="dropdown-item py-2 text-info d-flex align-items-center gap-2" href="javascript:void(0)" onclick="resumePausedBookingAdmin('{{ booking.id }}')">
+                                                        <i class="fa-solid fa-play text-info"></i> Resume Package
+                                                    </a>
+                                                </li>
+                                                {% else %}
                                                 <li>
                                                     <a class="dropdown-item py-2 text-warning d-flex align-items-center gap-2" href="javascript:void(0)" onclick="openForceActionModal('{{ booking.id }}', '{{ booking.student|escape }}', 'force_pause', '{{ booking.completed_classes or 0 }}', '{{ booking.fee or 0 }}')">
                                                         <i class="fa-solid fa-pause text-warning"></i> Pause Forcely
@@ -3589,8 +3595,8 @@
 
                     <div class="form-group mb-3" id="forcePauseDaysGroup" style="display: none;">
                         <label for="forcePauseDays" class="form-label" style="font-size: 0.85rem; font-weight: 600;">Pause Duration (Days) <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control" id="forcePauseDays" name="pause_days" min="1" max="90" value="7" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: var(--radius-sm);">
-                        <small class="text-muted" style="font-size: 0.75rem;">Days to pause before auto-resuming (default: 7 days).</small>
+                        <input type="number" class="form-control" id="forcePauseDays" name="pause_days" min="1" max="365" value="7" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: var(--radius-sm);">
+                        <small class="text-muted" style="font-size: 0.75rem;">Includes today; auto-resumes at 12:00 AM after the pause window and extends the end date accordingly.</small>
                     </div>
 
                     <div class="form-group mb-3">
@@ -3615,6 +3621,24 @@
 
 <script>
 let forceActionModalObj = null;
+window.resumePausedBookingAdmin = function(bookingId) {
+    if (!confirm('Resume this paused package now and adjust remaining sessions?')) return;
+    fetch('/booking/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ booking_id: bookingId })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.error || 'Failed to resume package.');
+        }
+    })
+    .catch(() => alert('Network error while resuming package.'));
+};
+
 window.openForceActionModal = function(bookingId, studentName, actionType, currentClasses, currentFee) {
     if (!forceActionModalObj) {
         const el = document.getElementById('forceActionModal');
