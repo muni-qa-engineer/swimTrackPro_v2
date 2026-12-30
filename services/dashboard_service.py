@@ -12,22 +12,37 @@ from services.pricing_service import get_pricing_config_dict
 def get_admin_dashboard_data(current_user, data=None):
     """Fetch and process data specifically for the Admin dashboard using pooled queries."""
     from core.db import get_db
-    from repositories import booking_repo, notice_repo, visitor_repo
+    from repositories import booking_repo, notice_repo, trainer_repo, visitor_repo
 
     if data is None:
         all_bookings = booking_repo.list_bookings_for_admin()
         data = {"bookings": all_bookings, "students": []}
 
+    trainer_repo.ensure_trainer_availability_schema()
     conn = get_db()
     cursor = conn.cursor()
 
-    # Fetch trainers
+    # Fetch trainers with availability & active coaching location
     cursor.execute("""
-        SELECT username, name, phone, email, experience, qualification, currently_working,
-               residence_location, rating, is_approved, is_blocked, photos, id_proof,
-               id_proof_file, qualification_file, id_proof_status, qualification_status
-        FROM trainers
-        ORDER BY name
+        SELECT t.username, t.name, t.phone, t.email, t.experience, t.qualification, t.currently_working,
+               t.residence_location, t.rating, t.is_approved, t.is_blocked, t.photos, t.id_proof,
+               t.id_proof_file, t.qualification_file, t.id_proof_status, t.qualification_status,
+               COALESCE(t.is_active, TRUE),
+               COALESCE(
+                   NULLIF(TRIM(al.active_location), ''),
+                   NULLIF(TRIM(t.residence_location), ''),
+                   ''
+               ) AS active_location
+        FROM trainers t
+        LEFT JOIN (
+            SELECT DISTINCT ON (LOWER(trainer_username))
+                   LOWER(trainer_username) AS t_user,
+                   location_name AS active_location
+            FROM trainer_locations
+            WHERE is_active = TRUE
+            ORDER BY LOWER(trainer_username), id ASC
+        ) al ON al.t_user = LOWER(t.username)
+        ORDER BY t.name
     """)
     trainer_rows = cursor.fetchall()
 
@@ -52,7 +67,9 @@ def get_admin_dashboard_data(current_user, data=None):
             'id_proof_file': row[13] or "",
             'qualification_file': row[14] or "",
             'id_proof_status': row[15] or "pending",
-            'qualification_status': row[16] or "pending"
+            'qualification_status': row[16] or "pending",
+            'is_active': bool(row[17]),
+            'active_location': row[18] or (row[7] or ""),
         })
 
     # Fetch recent guest account activity
@@ -521,6 +538,15 @@ def get_trainer_dashboard_data(trainer_username, data=None):
         'feedbacks': feedbacks,
         'available_slots': available_slots
     })
+
+    try:
+        from repositories import trainer_repo as _tr_repo
+        _t_obj = _tr_repo.get_trainer_by_username(trainer_username)
+        base_data['trainer_is_active'] = bool(_t_obj.get('is_active', True)) if _t_obj else True
+        base_data['trainer_active_location'] = (_t_obj.get('active_location') or _t_obj.get('residence_location') or '') if _t_obj else ''
+    except Exception:
+        base_data['trainer_is_active'] = True
+        base_data['trainer_active_location'] = ''
     
     return base_data
 

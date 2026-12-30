@@ -145,7 +145,7 @@
                     <select name="trainer_username" id="coachSelect" class="form-control" required style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); color: white; padding: 0.75rem; border-radius: var(--radius-sm);">
                         <option value="">-- Choose a Coach --</option>
                         {% for t in trainers %}
-                        <option value="{{ t.username }}" data-slots='{{ t.available_slots or "[]" }}'>{{ t.name }} (Rating: {{ t.rating }})</option>
+                        <option value="{{ t.username }}" data-slots='{{ t.available_slots or "[]" }}'>{{ t.name }} (Rating: {{ t.rating }}){% if t.active_location and t.active_location != 'N/A' %} • {{ t.active_location }}{% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>

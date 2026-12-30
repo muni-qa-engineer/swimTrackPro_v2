@@ -157,9 +157,12 @@ def book():
     persons = int(request.form.get("persons") or 1)
     selected_days_raw = request.form.get("selected_days", "")
     raw_trainer = (request.form.get("trainer_username") or "asdf").strip()
-    trainer_username = trainer_repo.resolve_canonical_username(raw_trainer)
-    if not trainer_username:
+    coach_obj = trainer_repo.get_trainer_by_username(raw_trainer)
+    if not coach_obj:
         return _fail_response("Selected coach was not found. Please pick an active coach.")
+    if not coach_obj.get("is_approved") or coach_obj.get("is_blocked") or not coach_obj.get("is_active", True):
+        return _fail_response("Selected coach is currently inactive or unavailable for new bookings. Please choose an active coach.")
+    trainer_username = coach_obj["username"]
     skill_level = (request.form.get("skill_level") or "Beginner").strip()
     lat = request.form.get("latitude")
     lng = request.form.get("longitude")
@@ -409,11 +412,18 @@ def edit_booking(booking_id):
     booking_prepared["normalized_package"] = _edit_form_package_value(booking.get("package"))
     booking_prepared["selected_days_list"] = selected_days_list
 
+    active_trainers = trainer_repo.list_approved_coaches()
+    assigned_u = (booking.get("trainer_username") or "").strip().lower()
+    if assigned_u and not any((t.get("username") or "").strip().lower() == assigned_u for t in active_trainers):
+        assigned_coach = trainer_repo.get_trainer_by_username(assigned_u)
+        if assigned_coach:
+            active_trainers = [assigned_coach] + list(active_trainers)
+
     return render_template(
         "editBooking.html",
         booking=booking_prepared,
         role=role,
-        trainers=trainer_repo.list_approved_coaches(),
+        trainers=active_trainers,
         pricing_config=get_pricing_config_dict(),
     )
 

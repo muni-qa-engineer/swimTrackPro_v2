@@ -1071,18 +1071,58 @@
                     </div>
                 </div>
 
-                <!-- Section 04: Training Availability & Slots (Item 8) -->
-                <div class="profile-section-card">
-                    <div class="row g-3">
-                        <!-- Item 8: Updated label to COACHING AVAILABLE LOCATION -->
-                        <div class="col-md-6">
-                            <label for="trainerLocations" class="form-label text-uppercase fw-bold text-info" style="font-size: 0.78rem; letter-spacing: 0.5px;">
-                                <i class="fa-solid fa-location-dot me-1"></i> Coaching Available Location
-                            </label>
-                            <input type="text" id="trainerLocations" name="training_locations" class="form-control" placeholder="e.g. Gachibowli, Madhapur, Kondapur" value="{{ trainer.training_locations or 'Gachibowli Stadium Pool' }}">
-                        </div>
+                <!-- Section 04: Training Availability & Coaching Locations -->
+                <div class="profile-section-card" id="coachLocationsSection">
+                    <div class="section-header-badge">
+                        <span class="section-number-pill">04</span>
+                        <span>Coaching Locations &amp; Availability</span>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Add coaching locations after verification. Only <strong>one location</strong> can be Active at a time — switching another location ON automatically sets the previous location to Inactive.
+                    </p>
 
-                        <div class="col-md-6 mt-3">
+                    <input type="hidden" id="trainerLocations" name="training_locations" value="{{ trainer.training_locations or trainer.residence_location or '' }}">
+
+                    <div id="coachLocationsAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+
+                    <div class="d-flex flex-column flex-sm-row gap-2 mb-3">
+                        <input type="text" id="newCoachLocationInput" class="form-control" placeholder="Add new location (e.g. Hyderabad, Gachibowli)" maxlength="120">
+                        <button type="button" id="addCoachLocationBtn" class="btn btn-outline-info px-4 fw-bold text-nowrap" onclick="addCoachLocation()">
+                            <i class="fa-solid fa-plus me-1"></i> Add Location
+                        </button>
+                    </div>
+
+                    <div id="coachLocationsList" class="d-flex flex-column gap-2 mb-4">
+                        {% for loc in trainer_locations %}
+                        <div class="stp-toggle-item mb-0 coach-location-row" data-location-id="{{ loc.id }}" style="{% if loc.is_active %}border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08);{% endif %}">
+                            <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
+                                <i class="fa-solid fa-location-dot {% if loc.is_active %}text-success{% else %}text-muted{% endif %}"></i>
+                                <span class="text-white fw-bold small">{{ loc.location_name }}</span>
+                                {% if loc.is_active %}
+                                    <span class="badge bg-success rounded-pill" style="font-size: 0.68rem;">Active</span>
+                                {% else %}
+                                    <span class="badge bg-secondary rounded-pill" style="font-size: 0.68rem;">Inactive</span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                <label class="stp-switch mb-0" title="Toggle Active Location">
+                                    <input type="checkbox" class="coach-location-toggle" {% if loc.is_active %}checked{% endif %} onchange="toggleCoachLocation({{ loc.id }}, this)">
+                                    <span class="stp-slider"></span>
+                                </label>
+                                {% if not loc.is_active or (trainer.is_active is defined and not trainer.is_active) %}
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 30px; height: 30px; padding: 0;" title="Remove location" onclick="deleteCoachLocation({{ loc.id }})">
+                                    <i class="fa-solid fa-trash-can" style="font-size: 0.72rem;"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="text-muted small py-2" id="coachNoLocationsMsg">No coaching locations added yet. Add at least one location to activate coaching availability.</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
                             <label for="trainerTrainingType" class="form-label">Training Mode</label>
                             <select id="trainerTrainingType" name="training_type" class="form-select">
                                 <option value="1-on-1 Personal" {% if trainer.training_type == '1-on-1 Personal' %}selected{% endif %}>1-on-1 Personal</option>
@@ -1091,7 +1131,7 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6 mt-3">
+                        <div class="col-md-6">
                             <label for="trainerMaxStudents" class="form-label">Max Students per Batch</label>
                             <input type="number" id="trainerMaxStudents" name="max_students" class="form-control" min="1" max="25" value="{{ trainer.max_students or 5 }}">
                         </div>
@@ -1099,12 +1139,33 @@
                 </div>
 
                         <!-- Section 06: Public Profile Settings -->
-                <div class="profile-section-card">
+                <div class="profile-section-card" id="public-visibility-section">
                     <div class="section-header-badge">
                         <span class="section-number-pill">06</span>
                         <span>Public Profile & Visibility</span>
                     </div>
-                    <p class="text-muted small mb-3">Control which details appear on your public coach profile and landing page.</p>
+                    <p class="text-muted small mb-3">Control your availability status and which details appear on your public coach profile and landing page.</p>
+
+                    <input type="hidden" name="availability_form_present" value="1">
+                    <div id="coachAvailabilityAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+
+                    <div class="stp-toggle-item" style="border-color: rgba(56, 189, 248, 0.25); background: rgba(56, 189, 248, 0.06);">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-white fw-bold small">Coach Availability Status</span>
+                                <span id="coachAvailabilityBadge" class="badge rounded-pill {% if trainer.is_active is not defined or trainer.is_active %}bg-success{% else %}bg-warning text-dark{% endif %}" style="font-size: 0.68rem;">
+                                    {% if trainer.is_active is not defined or trainer.is_active %}Active{% else %}Inactive{% endif %}
+                                </span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.76rem;">
+                                Set your status to Active (available for bookings; requires at least 1 active location) or Inactive (temporarily unavailable).
+                            </div>
+                        </div>
+                        <label class="stp-switch">
+                            <input type="checkbox" id="coachAvailabilityToggle" name="is_active" value="true" {% if trainer.is_active is not defined or trainer.is_active %}checked{% endif %} onchange="handleCoachAvailabilityToggle(this)">
+                            <span class="stp-slider"></span>
+                        </label>
+                    </div>
 
                     <div class="stp-toggle-item">
                         <div>
@@ -1369,8 +1430,10 @@
                                         <td>
                                             {% if co.is_blocked %}
                                                 <span class="badge bg-danger/20 text-danger" style="font-size: 0.72rem;">Blocked</span>
+                                            {% elif co.is_active is not defined or co.is_active %}
+                                                <span class="badge bg-success/20 text-success" style="font-size: 0.72rem;">Available (Active)</span>
                                             {% else %}
-                                                <span class="badge bg-success/20 text-success" style="font-size: 0.72rem;">Active</span>
+                                                <span class="badge bg-warning/20 text-warning" style="font-size: 0.72rem;">Unavailable (Inactive)</span>
                                             {% endif %}
                                         </td>
                                         <td class="text-end">
@@ -1606,6 +1669,7 @@
         formSnapshot = {};
         const elements = profileForm.querySelectorAll('input, select, textarea');
         elements.forEach((el, idx) => {
+            if (el.id === 'newCoachLocationInput' || el.classList.contains('coach-location-toggle')) return;
             const key = el.name || el.id || ('idx_' + idx);
             if (el.type === 'checkbox' || el.type === 'radio') {
                 formSnapshot[key] = el.checked;
@@ -1621,6 +1685,7 @@
         const elements = profileForm.querySelectorAll('input, select, textarea');
         
         for (let el of elements) {
+            if (el.id === 'newCoachLocationInput' || el.classList.contains('coach-location-toggle')) continue;
             const key = el.name || el.id;
             if (!key) continue;
             
@@ -2175,7 +2240,204 @@
     }
 
     // -------------------------------------------------------------
-    // 9. Initialization on DOMContentLoaded
+    // 9. Coach Availability & Multi-Location Toggle Manager
+    // -------------------------------------------------------------
+    const coachAdminTargetUser = {{ (admin_target_id or '') | tojson }};
+    const isCoachAdminOverride = {{ ('true' if is_admin_override else 'false') }};
+
+    function showCoachInlineAlert(containerId, message, type) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.className = `alert alert-${type} py-2 px-3 small mb-3`;
+        el.textContent = message;
+        el.classList.remove('d-none');
+    }
+
+    function escapeCoachHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function updateAvailabilityBadge(isActive) {
+        const badge = document.getElementById('coachAvailabilityBadge');
+        if (!badge) return;
+        if (isActive) {
+            badge.className = 'badge rounded-pill bg-success';
+            badge.textContent = 'Active';
+        } else {
+            badge.className = 'badge rounded-pill bg-warning text-dark';
+            badge.textContent = 'Inactive';
+        }
+    }
+
+    function renderCoachLocationsList(locations) {
+        const listEl = document.getElementById('coachLocationsList');
+        const hiddenInput = document.getElementById('trainerLocations');
+        if (!listEl) return;
+
+        const coachAvailToggle = document.getElementById('coachAvailabilityToggle');
+        const coachIsActive = coachAvailToggle ? coachAvailToggle.checked : true;
+
+        if (!Array.isArray(locations) || locations.length === 0) {
+            listEl.innerHTML = '<div class="text-muted small py-2" id="coachNoLocationsMsg">No coaching locations added yet. Add at least one location to activate coaching availability.</div>';
+            if (hiddenInput) hiddenInput.value = '';
+            return;
+        }
+
+        if (hiddenInput) {
+            hiddenInput.value = locations.map(l => l.location_name).join(', ');
+        }
+
+        listEl.innerHTML = locations.map(loc => {
+            const activeStyle = loc.is_active ? 'border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08);' : '';
+            const pinClass = loc.is_active ? 'text-success' : 'text-muted';
+            const badgeHtml = loc.is_active
+                ? '<span class="badge bg-success rounded-pill" style="font-size: 0.68rem;">Active</span>'
+                : '<span class="badge bg-secondary rounded-pill" style="font-size: 0.68rem;">Inactive</span>';
+            const canDelete = (!loc.is_active) || (!coachIsActive);
+            const deleteBtn = canDelete
+                ? `<button type="button" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 30px; height: 30px; padding: 0;" title="Remove location" onclick="deleteCoachLocation(${loc.id})"><i class="fa-solid fa-trash-can" style="font-size: 0.72rem;"></i></button>`
+                : '';
+
+            return `
+                <div class="stp-toggle-item mb-0 coach-location-row" data-location-id="${loc.id}" style="${activeStyle}">
+                    <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
+                        <i class="fa-solid fa-location-dot ${pinClass}"></i>
+                        <span class="text-white fw-bold small">${escapeCoachHtml(loc.location_name)}</span>
+                        ${badgeHtml}
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <label class="stp-switch mb-0" title="Toggle Active Location">
+                            <input type="checkbox" class="coach-location-toggle" ${loc.is_active ? 'checked' : ''} onchange="toggleCoachLocation(${loc.id}, this)">
+                            <span class="stp-slider"></span>
+                        </label>
+                        ${deleteBtn}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function coachScopedBody(extra) {
+        const body = Object.assign({}, extra || {});
+        if (isCoachAdminOverride && coachAdminTargetUser) {
+            body.trainer_username = coachAdminTargetUser;
+        }
+        return body;
+    }
+
+    window.addCoachLocation = function() {
+        const input = document.getElementById('newCoachLocationInput');
+        if (!input) return;
+        const val = input.value.trim();
+        if (!val) {
+            showCoachInlineAlert('coachLocationsAlert', 'Please enter a coaching location first.', 'warning');
+            return;
+        }
+        fetch('/api/trainer/locations', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+            body: JSON.stringify(coachScopedBody({location_name: val})),
+        })
+        .then(r => r.json().then(d => ({ok: r.ok, data: d})))
+        .then(({ok, data}) => {
+            if (!ok || !data.success) {
+                showCoachInlineAlert('coachLocationsAlert', data.error || 'Could not add location.', 'danger');
+                return;
+            }
+            input.value = '';
+            renderCoachLocationsList(data.locations || []);
+            showCoachInlineAlert('coachLocationsAlert', data.message || 'Location added.', 'success');
+            captureSnapshot();
+            triggerChangeDetection();
+        })
+        .catch(() => showCoachInlineAlert('coachLocationsAlert', 'Network error while adding location.', 'danger'));
+    };
+
+    window.toggleCoachLocation = function(locId, checkboxEl) {
+        const desired = checkboxEl ? Boolean(checkboxEl.checked) : true;
+        fetch(`/api/trainer/locations/${locId}/toggle`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+            body: JSON.stringify(coachScopedBody({is_active: desired})),
+        })
+        .then(r => r.json().then(d => ({ok: r.ok, data: d})))
+        .then(({ok, data}) => {
+            if (!ok || !data.success) {
+                if (checkboxEl) checkboxEl.checked = !desired;
+                showCoachInlineAlert('coachLocationsAlert', data.error || 'Unable to update location status.', 'danger');
+                return;
+            }
+            renderCoachLocationsList(data.locations || []);
+            showCoachInlineAlert('coachLocationsAlert', data.message || 'Coaching location updated.', 'success');
+            captureSnapshot();
+            triggerChangeDetection();
+        })
+        .catch(() => {
+            if (checkboxEl) checkboxEl.checked = !desired;
+            showCoachInlineAlert('coachLocationsAlert', 'Network error while toggling location.', 'danger');
+        });
+    };
+
+    window.deleteCoachLocation = function(locId) {
+        fetch(`/api/trainer/locations/${locId}`, {
+            method: 'DELETE',
+            headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+            body: JSON.stringify(coachScopedBody({})),
+        })
+        .then(r => r.json().then(d => ({ok: r.ok, data: d})))
+        .then(({ok, data}) => {
+            if (!ok || !data.success) {
+                showCoachInlineAlert('coachLocationsAlert', data.error || 'Could not remove location.', 'danger');
+                return;
+            }
+            renderCoachLocationsList(data.locations || []);
+            showCoachInlineAlert('coachLocationsAlert', data.message || 'Location removed.', 'success');
+            captureSnapshot();
+            triggerChangeDetection();
+        })
+        .catch(() => showCoachInlineAlert('coachLocationsAlert', 'Network error while removing location.', 'danger'));
+    };
+
+    window.handleCoachAvailabilityToggle = function(checkboxEl) {
+        const desired = Boolean(checkboxEl && checkboxEl.checked);
+        fetch('/api/trainer/availability', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+            body: JSON.stringify(coachScopedBody({is_active: desired})),
+        })
+        .then(r => r.json().then(d => ({ok: r.ok, data: d})))
+        .then(({ok, data}) => {
+            if (!ok || !data.success) {
+                if (checkboxEl) checkboxEl.checked = !desired;
+                updateAvailabilityBadge(!desired);
+                showCoachInlineAlert('coachAvailabilityAlert', data.error || 'Unable to update availability.', 'danger');
+                return;
+            }
+            updateAvailabilityBadge(Boolean(data.is_active));
+            showCoachInlineAlert('coachAvailabilityAlert', data.message || 'Availability updated.', 'success');
+            const qs = (isCoachAdminOverride && coachAdminTargetUser) ? `?trainer_username=${encodeURIComponent(coachAdminTargetUser)}` : '';
+            fetch('/api/trainer/locations' + qs)
+                .then(r2 => r2.json())
+                .then(d2 => {
+                    if (d2 && d2.success) renderCoachLocationsList(d2.locations || []);
+                })
+                .catch(() => {});
+            captureSnapshot();
+            triggerChangeDetection();
+        })
+        .catch(() => {
+            if (checkboxEl) checkboxEl.checked = !desired;
+            updateAvailabilityBadge(!desired);
+            showCoachInlineAlert('coachAvailabilityAlert', 'Network error while updating availability.', 'danger');
+        });
+    };
+
+    // -------------------------------------------------------------
+    // 10. Initialization on DOMContentLoaded
     // -------------------------------------------------------------
     function init() {
         initPills();

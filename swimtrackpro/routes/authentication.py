@@ -11,7 +11,7 @@ from core.config import Config
 from core.db import db_cursor
 from core.responses import get_payload
 from core.security import check_rate_limit, clean_phone, hash_password, verify_password
-from repositories import account_repo, visitor_repo
+from repositories import account_repo, trainer_repo, visitor_repo
 from services.cloudinary_service import upload_image
 from services.terms_service import get_terms_metadata, get_user_consent_version
 from services.email_service import (
@@ -290,6 +290,7 @@ def register_trainer():
     id_proof_url = _encode_or_upload_image(id_proof_file, folder="swimtrackpro/coaches/id_proofs")
     qual_url = _encode_or_upload_image(qual_file, folder="swimtrackpro/coaches/qualifications")
 
+    trainer_repo.ensure_trainer_availability_schema()
     with db_cursor(commit=True) as cur:
         cur.execute("SELECT username FROM trainers WHERE LOWER(username) = LOWER(%s)", (username,))
         if cur.fetchone():
@@ -307,24 +308,25 @@ def register_trainer():
             INSERT INTO trainers (
                 username, password_hash, name, phone, email, whatsapp,
                 experience, qualification, currently_working, residence_location,
-                id_proof, id_proof_file, qualification_file,
+                training_locations, id_proof, id_proof_file, qualification_file,
                 consent_accepted, consent_version, consent_accepted_at, consent_ip,
-                rating, is_approved, is_blocked, id_number
+                rating, is_approved, is_blocked, is_active, id_number
             ) VALUES (
                 %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
-                %s, %s, %s,
+                %s, %s, %s, %s,
                 %s, %s, CURRENT_TIMESTAMP, %s,
-                5.0, FALSE, FALSE, %s
+                5.0, FALSE, FALSE, TRUE, %s
             )
             """,
             (
                 username, hash_password(password), name, phone, email, whatsapp,
                 experience, qualification, currently_working, residence_location,
-                id_proof, id_proof_url, qual_url,
+                residence_location, id_proof, id_proof_url, qual_url,
                 consent_accepted, terms_ver, consent_ip, id_number,
             ),
         )
+        trainer_repo.ensure_trainer_locations_seeded(username, cur=cur)
 
     invalidate_cache("coaches:")
     coach_info = {

@@ -170,6 +170,7 @@ def create_schema_and_tables(cursor, target_schema):
         notice TEXT DEFAULT '',
         is_approved BOOLEAN DEFAULT FALSE,
         is_blocked BOOLEAN DEFAULT FALSE,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
         bio TEXT DEFAULT '',
         specialties TEXT DEFAULT '',
         instagram TEXT DEFAULT '',
@@ -199,6 +200,21 @@ def create_schema_and_tables(cursor, target_schema):
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS trainer_locations (
+        id SERIAL PRIMARY KEY,
+        trainer_username TEXT NOT NULL REFERENCES trainers(username) ON DELETE CASCADE ON UPDATE CASCADE,
+        location_name TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+    cursor.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_trainer_locations_user_loc "
+        "ON trainer_locations (LOWER(trainer_username), LOWER(TRIM(location_name)))"
+    )
 
     # 5. Bookings (lean FK-linked schema with canonical payment_status & lifecycle_status)
     cursor.execute("""

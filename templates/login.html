@@ -832,7 +832,7 @@
                                     </div>
                                     <div class="d-flex align-items-center gap-2.5" title="Location">
                                         <i class="fa-solid fa-location-dot text-danger" style="width: 18px; text-align: center; flex-shrink: 0;"></i>
-                                        <span class="text-white fw-semibold text-truncate" title="{{ coach.residence_location or 'N/A' }}">{{ coach.residence_location or 'N/A' }}</span>
+                                        <span class="text-white fw-semibold text-truncate" title="{{ coach.active_location or coach.residence_location or 'N/A' }}">{{ coach.active_location or coach.residence_location or 'N/A' }}</span>
                                     </div>
                                 </div>
                                 
@@ -3073,7 +3073,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
                   <option value="">-- Choose Coach --</option>
                   {% if coaches %}
                     {% for coach in coaches %}
-                      <option value="{{ coach.username }}" data-slots='{{ coach.available_slots or "[]" }}'>{{ coach.name }}</option>
+                      <option value="{{ coach.username }}" data-slots='{{ coach.available_slots or "[]" }}'>{{ coach.name }}{% if coach.active_location and coach.active_location != 'N/A' %} ({{ coach.active_location }}){% endif %}</option>
                     {% endfor %}
                   {% endif %}
                 </select>

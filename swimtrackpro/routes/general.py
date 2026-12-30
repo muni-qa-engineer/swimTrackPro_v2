@@ -252,6 +252,7 @@ def profile_page():
     # 2. Coach / Trainer profile
     if current_role == "trainer" or (current_role == "admin" and admin_override_role == "trainer"):
         trainer_user = admin_target_id if (current_role == "admin" and admin_target_id) else (session.get("trainer_username") or "")
+        trainer_repo.ensure_trainer_availability_schema()
         if request.method == "POST":
             with db_cursor(commit=True) as cur:
                 new_username = (request.form.get("username") or "").strip().lower()
@@ -283,6 +284,12 @@ def profile_page():
                 except ValueError:
                     max_students = 5
 
+                existing_locs = trainer_repo.get_trainer_locations(trainer_user)
+                if existing_locs:
+                    locations_summary = ", ".join(item["location_name"] for item in existing_locs)
+                else:
+                    locations_summary = ",".join(loc_list) if loc_list else (request.form.get("training_locations") or "").strip()
+
                 cur.execute(
                     """
                     UPDATE trainers SET
@@ -313,7 +320,7 @@ def profile_page():
                         (request.form.get("currently_working") or "").strip(),
                         (request.form.get("residence_location") or "").strip(),
                         (request.form.get("certificate_validity") or "").strip(),
-                        ",".join(loc_list) if loc_list else (request.form.get("training_locations") or "").strip(),
+                        locations_summary,
                         ",".join(days_list) if days_list else (request.form.get("preferred_training_days") or "").strip(),
                         (request.form.get("available_slots") or "[]").strip(),
                         (request.form.get("training_type") or "").strip(),
@@ -325,8 +332,31 @@ def profile_page():
                         trainer_user,
                     ),
                 )
+                if current_role == "admin":
+                    if "is_blocked" in request.form:
+                        cur.execute(
+                            "UPDATE trainers SET is_blocked = %s WHERE LOWER(username) = LOWER(%s)",
+                            (str(request.form.get("is_blocked")).lower() == "true", trainer_user),
+                        )
+                    if "profile_approval_status" in request.form:
+                        cur.execute(
+                            "UPDATE trainers SET profile_approval_status = %s WHERE LOWER(username) = LOWER(%s)",
+                            ((request.form.get("profile_approval_status") or "Approved").strip(), trainer_user),
+                        )
+
+            has_avail_field = ("availability_form_present" in request.form) or ("is_active" in request.form)
+            if has_avail_field:
+                requested_is_active = str(request.form.get("is_active") or "").strip().lower() in ("true", "1", "yes", "on")
+                avail_ok, avail_msg, _avail_data, _avail_code = trainer_repo.set_trainer_availability(
+                    trainer_user, requested_is_active
+                )
+            else:
+                avail_ok, avail_msg = True, ""
             invalidate_cache("coaches:")
-            flash("Coach Profile updated successfully!", "success")
+            if not avail_ok:
+                flash(f"Profile details saved, but availability could not be set Active: {avail_msg}", "danger")
+            else:
+                flash("Coach Profile updated successfully!", "success")
             if current_role == "admin":
                 return redirect(url_for("profile_page", user_type="trainer", id=trainer_user))
             return redirect(url_for("profile_page"))
@@ -359,6 +389,8 @@ def profile_page():
             role="trainer",
             profile_type="trainer",
             trainer=trainer_dict,
+            trainer_locations=trainer_dict.get("locations", []),
+            trainer_active_location=trainer_dict.get("active_location", ""),
             trainer_specialties=[s.strip() for s in (trainer_dict.get("specialties") or "").split(",") if s.strip()],
             trainer_levels=[l.strip() for l in (trainer_dict.get("coaching_levels") or "").split(",") if l.strip()],
             trainer_languages=[lang.strip() for lang in (trainer_dict.get("languages") or "").split(",") if lang.strip()],
@@ -372,12 +404,14 @@ def profile_page():
 
     # 3. Admin Profile Overview & Directory
     if current_role == "admin":
+        trainer_repo.ensure_trainer_availability_schema()
         all_swimmers = account_repo.list_all_accounts_for_admin()
         with db_cursor() as cur:
             cur.execute(
                 """
                 SELECT username, name, phone, experience, qualification, is_blocked,
-                       profile_approval_status, COALESCE(profile_pic_url, ''), id_number
+                       profile_approval_status, COALESCE(profile_pic_url, ''), id_number,
+                       COALESCE(is_active, TRUE)
                 FROM trainers ORDER BY name ASC
                 """
             )
@@ -392,6 +426,7 @@ def profile_page():
                     "status": r[6] or "Approved",
                     "photo": r[7],
                     "id_number": r[8] or "",
+                    "is_active": bool(r[9]),
                 }
                 for r in cur.fetchall()
             ]
@@ -473,8 +508,10 @@ def logout():
 
 @admin_required("Only super admin can approve trainers.")
 def approve_trainer(username):
+    trainer_repo.ensure_trainer_availability_schema()
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE trainers SET is_approved = TRUE, updated_at = CURRENT_TIMESTAMP WHERE LOWER(username) = LOWER(%s)", (username,))
+        trainer_repo.ensure_trainer_locations_seeded(username, cur=cur)
     invalidate_cache("coaches:")
     flash(f"Trainer '{username}' approved successfully.", "success")
     return redirect(url_for("index") + "?section=coaches")
@@ -968,9 +1005,161 @@ def edit_trainer(username):
                 username,
             ),
         )
+    if "is_active" in request.form:
+        desired_active = str(request.form.get("is_active") or "").strip().lower() in ("true", "1", "yes", "on", "active")
+        ok, msg, _data, _code = trainer_repo.set_trainer_availability(username, desired_active)
+        if not ok:
+            flash(f"Trainer details updated, but availability could not be activated: {msg}", "warning")
+            invalidate_cache("coaches:")
+            return redirect(url_for("index") + "?section=coaches")
     invalidate_cache("coaches:")
     flash("Trainer details updated successfully.", "success")
-    return redirect(url_for("index"))
+    return redirect(url_for("index") + "?section=coaches")
+
+
+def _resolve_coach_scope_target():
+    role = session.get("role")
+    payload = get_payload()
+    if role == "trainer":
+        uname = (session.get("trainer_username") or session.get("user_name") or "").strip()
+        return uname, None
+    if role == "admin":
+        uname = (payload.get("trainer_username") or request.args.get("trainer_username") or "").strip()
+        if not uname:
+            return None, (jsonify({"success": False, "error": "trainer_username is required."}), 400)
+        return uname, None
+    return None, (jsonify({"success": False, "error": "Coach or Admin authorization required."}), 403)
+
+
+@login_required
+def api_trainer_availability():
+    """Allow a Coach (or Admin) to update availability Active/Inactive, enforcing >=1 active location."""
+    target_user, err_resp = _resolve_coach_scope_target()
+    if err_resp:
+        return err_resp
+
+    trainer = trainer_repo.get_trainer_by_username(target_user)
+    if not trainer:
+        return jsonify({"success": False, "error": "Coach account not found."}), 404
+    if session.get("role") == "trainer" and not trainer.get("is_approved"):
+        return jsonify({"success": False, "error": "Coach account must be verified/approved by Admin first."}), 403
+
+    payload = get_payload()
+    raw_val = payload.get("is_active")
+    if raw_val is None:
+        desired = not bool(trainer.get("is_active", True))
+    elif isinstance(raw_val, bool):
+        desired = raw_val
+    else:
+        desired = str(raw_val).strip().lower() in ("true", "1", "yes", "on", "active")
+
+    ok, msg, data, code = trainer_repo.set_trainer_availability(trainer["username"], desired)
+    if not ok:
+        return jsonify({"success": False, "error": msg}), code
+    return jsonify({"success": True, "message": msg, **data}), 200
+
+
+@admin_required("Only super admin can control coach availability.")
+def admin_toggle_trainer_availability(username):
+    """Toggle a coach's availability Active/Inactive from Admin Console."""
+    trainer = trainer_repo.get_trainer_by_username(username)
+    if not trainer:
+        if _wants_json():
+            return jsonify({"success": False, "error": "Coach account not found."}), 404
+        flash("Coach account not found.", "danger")
+        return redirect(url_for("index") + "?section=coaches")
+
+    payload = get_payload()
+    raw_val = payload.get("is_active")
+    if raw_val is None:
+        desired = not bool(trainer.get("is_active", True))
+    elif isinstance(raw_val, bool):
+        desired = raw_val
+    else:
+        desired = str(raw_val).strip().lower() in ("true", "1", "yes", "on", "active")
+
+    ok, msg, data, code = trainer_repo.set_trainer_availability(trainer["username"], desired)
+    if _wants_json():
+        if not ok:
+            return jsonify({"success": False, "error": msg}), code
+        return jsonify({"success": True, "message": msg, "username": trainer["username"], **data}), 200
+
+    flash(msg, "success" if ok else "danger")
+    return redirect(url_for("index") + "?section=coaches")
+
+
+@login_required
+def api_trainer_locations():
+    """List or add coaching locations for a verified coach (or via Admin)."""
+    target_user, err_resp = _resolve_coach_scope_target()
+    if err_resp:
+        return err_resp
+
+    trainer = trainer_repo.get_trainer_by_username(target_user)
+    if not trainer:
+        return jsonify({"success": False, "error": "Coach account not found."}), 404
+    if session.get("role") == "trainer" and not trainer.get("is_approved"):
+        return jsonify({"success": False, "error": "Coach account must be verified/approved by Admin before managing locations."}), 403
+
+    if request.method == "GET":
+        locs = trainer_repo.get_trainer_locations(trainer["username"])
+        return jsonify({
+            "success": True,
+            "is_active": bool(trainer.get("is_active", True)),
+            "active_location": next((l["location_name"] for l in locs if l["is_active"]), ""),
+            "locations": locs,
+        }), 200
+
+    payload = get_payload()
+    loc_name = payload.get("location_name") or payload.get("location") or ""
+    ok, msg, data, code = trainer_repo.add_trainer_location(trainer["username"], loc_name)
+    if not ok:
+        return jsonify({"success": False, "error": msg}), code
+    return jsonify({"success": True, "message": msg, **data}), 200
+
+
+@login_required
+def api_trainer_location_toggle(loc_id):
+    """Toggle a coaching location Active/Inactive (exclusive single-active switch)."""
+    target_user, err_resp = _resolve_coach_scope_target()
+    if err_resp:
+        return err_resp
+
+    trainer = trainer_repo.get_trainer_by_username(target_user)
+    if not trainer:
+        return jsonify({"success": False, "error": "Coach account not found."}), 404
+    if session.get("role") == "trainer" and not trainer.get("is_approved"):
+        return jsonify({"success": False, "error": "Coach account must be verified/approved by Admin first."}), 403
+
+    payload = get_payload()
+    raw_val = payload.get("is_active")
+    target_active = None
+    if raw_val is not None:
+        target_active = raw_val if isinstance(raw_val, bool) else str(raw_val).strip().lower() in ("true", "1", "yes", "on")
+
+    ok, msg, data, code = trainer_repo.toggle_trainer_location(trainer["username"], loc_id, target_active=target_active)
+    if not ok:
+        return jsonify({"success": False, "error": msg}), code
+    return jsonify({"success": True, "message": msg, **data}), 200
+
+
+@login_required
+def api_trainer_location_delete(loc_id):
+    """Delete an inactive coaching location."""
+    target_user, err_resp = _resolve_coach_scope_target()
+    if err_resp:
+        return err_resp
+
+    trainer = trainer_repo.get_trainer_by_username(target_user)
+    if not trainer:
+        return jsonify({"success": False, "error": "Coach account not found."}), 404
+    if session.get("role") == "trainer" and not trainer.get("is_approved"):
+        return jsonify({"success": False, "error": "Coach account must be verified/approved by Admin first."}), 403
+
+    ok, msg, data, code = trainer_repo.delete_trainer_location(trainer["username"], loc_id)
+    if not ok:
+        return jsonify({"success": False, "error": msg}), code
+    return jsonify({"success": True, "message": msg, **data}), 200
 
 
 @admin_required("Only admin can delete trainer images.")
@@ -1533,6 +1722,13 @@ def register_general_routes(app):
     app.add_url_rule("/api/analytics/event", endpoint="track_visitor_event", view_func=track_visitor_event, methods=["POST"])
     app.add_url_rule("/api/terms/accept", endpoint="accept_updated_terms", view_func=accept_updated_terms, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_trainer/<username>", endpoint="toggle_block_trainer", view_func=toggle_block_trainer, methods=["POST"])
+    app.add_url_rule("/admin/toggle_trainer_availability/<username>", endpoint="admin_toggle_trainer_availability", view_func=admin_toggle_trainer_availability, methods=["POST"])
+    app.add_url_rule("/api/trainer/availability", endpoint="api_trainer_availability", view_func=api_trainer_availability, methods=["POST"])
+    app.add_url_rule("/api/v1/trainer/availability", endpoint="api_v1_trainer_availability", view_func=api_trainer_availability, methods=["POST"])
+    app.add_url_rule("/api/trainer/locations", endpoint="api_trainer_locations", view_func=api_trainer_locations, methods=["GET", "POST"])
+    app.add_url_rule("/api/trainer/locations/<int:loc_id>/toggle", endpoint="api_trainer_location_toggle", view_func=api_trainer_location_toggle, methods=["POST"])
+    app.add_url_rule("/api/trainer/locations/<int:loc_id>", endpoint="api_trainer_location_delete", view_func=api_trainer_location_delete, methods=["DELETE"])
+    app.add_url_rule("/api/trainer/locations/<int:loc_id>/delete", endpoint="api_trainer_location_delete_post", view_func=api_trainer_location_delete, methods=["POST"])
     app.add_url_rule("/admin/toggle_block_student/<phone>", endpoint="toggle_block_student", view_func=toggle_block_student, methods=["POST"])
     app.add_url_rule("/admin/delete_student/<phone>", endpoint="delete_student", view_func=delete_student, methods=["POST"])
     app.add_url_rule("/admin/edit_student/<phone>", endpoint="edit_student", view_func=edit_student, methods=["POST"])
