@@ -204,10 +204,18 @@
                 {% if role != 'guest' %}
                 {# Payment Calculations Section (Visible for coaches/trainers and admin, not for swimmer/guest) #}
                 <div class="glass-panel" id="paymentCalculationsCard" style="padding: 1.5rem; min-width: 0; word-break: break-word;">
-                    <h3 class="font-display mb-1.5" style="font-size: 1.25rem;">
-                        <i class="fa-solid fa-calculator text-primary me-1.5"></i> Payment Calculations
-                    </h3>
-                    <p class="text-secondary small mb-3">Member-by-member payment status and calculations breakdown.</p>
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <h3 class="font-display mb-0" style="font-size: 1.25rem;">
+                            <i class="fa-solid fa-calculator text-primary me-1.5"></i> Payment Calculations
+                        </h3>
+                        <button type="button" class="stp-info-tip-btn" popovertarget="paymentCalcInfoTip" aria-label="About payment calculations" aria-expanded="false" data-stp-tip>
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
+                        <div id="paymentCalcInfoTip" popover="auto" role="tooltip" class="stp-info-popover">
+                            <div class="fw-bold text-white mb-1">Payment Calculations</div>
+                            <div>Member-by-member payment status and calculations breakdown: verified paid totals appear in Total Received, pending balances in Total Pending, and both combined in Total Sum.</div>
+                        </div>
+                    </div>
 
                     <!-- Summary Box (Matches exact layout from user image: Total Received, Total Pending, Total Sum) -->
                     <div class="p-3.5 rounded" style="background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-md);">

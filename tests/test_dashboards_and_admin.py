@@ -22,6 +22,12 @@ def test_all_role_dashboards_and_secondary_views(client):
         sess["trainer_username"] = SAMPLE_COACH_USERNAME
     for route in ("/", "/my-bookings", "/calendar", "/payments", "/profile", "/about-trainer", "/api/coach/pending_confirmations"):
         assert client.get(route).status_code == 200
+    trainer_dash_html = client.get("/").get_data(as_text=True)
+    assert 'popovertarget="slotsInfoTip"' in trainer_dash_html
+    assert 'id="slotsInfoTip"' in trainer_dash_html
+    trainer_pay_html = client.get("/payments").get_data(as_text=True)
+    assert 'popovertarget="paymentCalcInfoTip"' in trainer_pay_html
+    assert 'id="paymentCalcInfoTip"' in trainer_pay_html
     login.logout()
 
     # Admin

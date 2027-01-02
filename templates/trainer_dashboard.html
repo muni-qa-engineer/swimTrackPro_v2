@@ -366,24 +366,25 @@
         <!-- Pending Session Confirmations (Coach Attendance Trigger) -->
         {% if pending_confirmations and pending_confirmations|length > 0 %}
         <div id="pendingConfirmationsContainer" class="glass-panel mb-4 p-3 p-md-4" style="border: 1px solid rgba(245, 158, 11, 0.45); background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(15, 23, 42, 0.85) 100%);">
-            <div class="d-flex flex-column gap-2 mb-3">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                     <span class="badge bg-warning text-dark px-2.5 py-1.5 fw-bold" style="font-size: 0.78rem;">
-                        <i class="fa-solid fa-bell me-1"></i> ATTENDANCE ACTION REQUIRED
+                        <i class="fa-solid fa-bell me-1"></i> ATTENDANCE ACTION REQUIRED ({{ pending_confirmations|length }})
                     </span>
-                    <div id="pwaNotifStatus">
-                        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1 text-nowrap" style="font-size: 0.75rem;" onclick="requestCoachNotificationPermission()">
-                            <i class="fa-solid fa-mobile-screen-button me-1"></i> Enable Push Alerts
-                        </button>
+                    <button type="button" class="stp-info-tip-btn" popovertarget="attendanceInfoTip" aria-label="About attendance confirmation" aria-expanded="false" data-stp-tip>
+                        <i class="fa-solid fa-circle-info"></i>
+                    </button>
+                    <div id="attendanceInfoTip" popover="auto" role="tooltip" class="stp-info-popover">
+                        <div class="fw-bold text-white mb-1">{{ pending_confirmations|length }} session{{ 's' if pending_confirmations|length > 1 else '' }} completed — confirm student attendance</div>
+                        <div>Click <strong>Yes, Completed (+1)</strong> to increment class progress (+1). Click <strong>No, Missed (+1 Make-up)</strong> to credit 1 make-up session to the swimmer while keeping their package end date untouched.</div>
                     </div>
                 </div>
-                <div class="text-white fw-bold" style="font-size: 1.05rem; line-height: 1.35;">
-                    {{ pending_confirmations|length }} session{{ 's' if pending_confirmations|length > 1 else '' }} completed — confirm student attendance
+                <div id="pwaNotifStatus">
+                    <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1 text-nowrap" style="font-size: 0.75rem;" onclick="requestCoachNotificationPermission()">
+                        <i class="fa-solid fa-mobile-screen-button me-1"></i> Enable Push Alerts
+                    </button>
                 </div>
             </div>
-            <p class="text-secondary small mb-3" style="font-size: 0.8rem; line-height: 1.4;">
-                Click <strong>Yes (Completed)</strong> to increment class progress (+1). If you click <strong>No (Missed)</strong>, 1 make-up credit is credited to the swimmer and their package end date remains untouched.
-            </p>
 
             <div class="d-flex flex-column gap-3">
                 {% for p in pending_confirmations %}
@@ -597,14 +598,22 @@
 
         <!-- Manage Time Slots (Card) -->
         <div class="glass-panel mb-6 animate-slide-up" id="tourCoachTimeSlots" style="padding: 2rem;">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-1">
-                <h3 class="font-display" style="font-size: 1.35rem; margin: 0;"><i class="fa-solid fa-clock text-accent me-2"></i> Manage My Available Time Slots</h3>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <h3 class="font-display" style="font-size: 1.35rem; margin: 0;"><i class="fa-solid fa-clock text-accent me-2"></i> Manage My Available Time Slots</h3>
+                    <button type="button" class="stp-info-tip-btn" popovertarget="slotsInfoTip" aria-label="About available time slots" aria-expanded="false" data-stp-tip>
+                        <i class="fa-solid fa-circle-info"></i>
+                    </button>
+                    <div id="slotsInfoTip" popover="auto" role="tooltip" class="stp-info-popover">
+                        <div class="fw-bold text-white mb-1">Available Time Slots</div>
+                        <div>Swimmers booking your sessions will only see the active slots selected here. Drag slots from the available pool or click/tap to toggle them.</div>
+                    </div>
+                </div>
                 <div class="btn-group btn-group-sm">
                     <button type="button" class="btn btn-outline btn-xs" id="selectAllSlotsBtn" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); color: white; border-radius: 4px;">Select All</button>
                     <button type="button" class="btn btn-outline btn-xs text-danger" id="clearAllSlotsBtn" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); margin-left: 0.25rem; border-radius: 4px;">Clear All</button>
                 </div>
             </div>
-            <p class="text-muted small mb-4">Swimmers booking your sessions will only see the active slots selected here. Drag slots from the available pool or click/tap to toggle them.</p>
 
             <input type="hidden" id="availableSlotsData" value='{{ available_slots or "[]" }}'>
 
