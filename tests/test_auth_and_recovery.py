@@ -57,10 +57,14 @@ def test_admin_and_trainer_login_validation(client):
     assert good.headers["Location"].endswith("/")
     page.logout()
 
-    # Unknown coach fails cleanly
+    # Unknown coach fails cleanly and modal must remain open without auto-closing
     bad_coach = page.login_trainer(SAMPLE_COACH_USERNAME, "definitely_wrong_password")
     assert bad_coach.status_code == 302
     assert "role=trainer" in bad_coach.headers["Location"]
+    bad_coach_html = client.get(bad_coach.headers["Location"]).get_data(as_text=True)
+    assert 'id="loginModalFlashMessage"' in bad_coach_html
+    assert "Invalid trainer credentials" in bad_coach_html
+    assert "bsModal.hide()" not in bad_coach_html
 
 
 def test_guest_phone_status_and_otp_recovery_flow(client, cleanup_phones):

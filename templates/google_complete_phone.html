@@ -6,9 +6,9 @@
 {% block content %}
 <div class="container py-5" style="max-width: 480px;">
     <div class="glass-panel p-4 p-md-5 animate-slide-up" style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 20px;">
-        <div class="text-center mb-4">
+        <div class="d-flex flex-column align-items-center text-center mb-4">
             {% if google_picture %}
-                <img src="{{ google_picture }}" alt="Google Profile" class="rounded-circle mb-3 shadow" style="width: 68px; height: 68px; object-fit: cover; border: 2px solid #38bdf8;">
+                <img src="{{ google_picture }}" alt="Google Profile" referrerpolicy="no-referrer" class="rounded-circle mx-auto d-block mb-3 shadow" style="width: 68px; height: 68px; object-fit: cover; border: 2px solid #38bdf8;">
             {% else %}
                 <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle" style="width: 64px; height: 64px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 1.6rem; color: #38bdf8;">
                     <i class="fa-solid fa-mobile-screen-button"></i>

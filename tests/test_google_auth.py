@@ -61,6 +61,8 @@ def test_google_oauth_state_csrf_and_guest_onboarding_and_linking(client, monkey
 
     phone_page = client.get("/auth/google/complete-phone").get_data(as_text=True)
     assert email_new in phone_page
+    assert "d-flex flex-column align-items-center text-center mb-4" in phone_page
+    assert "rounded-circle mx-auto d-block mb-3 shadow" in phone_page
 
     link_resp = client.post(
         "/auth/google/complete-phone",
