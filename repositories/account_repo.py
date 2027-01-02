@@ -36,6 +36,87 @@ def find_account_by_id(account_id):
         return dict(zip(cols, row))
 
 
+def find_account_by_email(raw_email, mark_login=False, picture_url=""):
+    """Look up a guest account by verified email (case-insensitive) and optionally mark login."""
+    email = (raw_email or "").strip().lower()
+    if not email or "@" not in email:
+        return None
+    ensure_account_consent_columns()
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM accounts
+            WHERE LOWER(TRIM(email)) = %s
+            ORDER BY email_verified DESC, current_login DESC NULLS LAST, id ASC
+            LIMIT 1
+            """,
+            (email,),
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        cols = [d[0] for d in cur.description]
+        acc = dict(zip(cols, row))
+        if mark_login and not acc.get("is_blocked"):
+            pic_clean = (picture_url or "").strip()
+            cur.execute(
+                """
+                UPDATE accounts
+                SET email_verified = TRUE,
+                    profile_pic_url = CASE
+                        WHEN COALESCE(TRIM(profile_pic_url), '') = '' AND %s != '' THEN %s
+                        ELSE profile_pic_url
+                    END,
+                    previous_login = COALESCE(current_login, previous_login),
+                    current_login = CURRENT_TIMESTAMP,
+                    login_count = COALESCE(login_count, 0) + 1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                RETURNING *
+                """,
+                (pic_clean, pic_clean, acc["id"]),
+            )
+            acc = dict(zip([d[0] for d in cur.description], cur.fetchone()))
+            cur.execute(
+                "INSERT INTO login_audit (role, identifier, account_id) VALUES ('guest', %s, %s)",
+                (acc["phone"], acc["id"]),
+            )
+            conn.commit()
+        return acc
+
+
+def link_google_email_to_account(account_id, email, picture_url=""):
+    """Persist verified Google email and optional avatar on an account after phone confirmation."""
+    email_clean = (email or "").strip().lower()
+    pic_clean = (picture_url or "").strip()
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE accounts
+            SET email = CASE WHEN COALESCE(TRIM(email), '') = '' THEN %s ELSE email END,
+                email_verified = CASE
+                    WHEN LOWER(TRIM(COALESCE(email, ''))) = %s OR COALESCE(TRIM(email), '') = '' THEN TRUE
+                    ELSE email_verified
+                END,
+                profile_pic_url = CASE
+                    WHEN COALESCE(TRIM(profile_pic_url), '') = '' AND %s != '' THEN %s
+                    ELSE profile_pic_url
+                END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+            RETURNING *
+            """,
+            (email_clean, email_clean, pic_clean, pic_clean, account_id),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        if not row:
+            return None
+        return dict(zip([d[0] for d in cur.description], row))
+
+
 def get_guest_recovery_info(raw_phone):
     """Single-query lookup for guest account, ID number, email, blocked state, and linked swimmers."""
     phone = clean_phone(raw_phone)

@@ -2,8 +2,13 @@
 
 import base64
 from datetime import datetime, timedelta, timezone
+import json
 import random
+import secrets
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
 from core.cache import invalidate_cache
@@ -59,6 +64,69 @@ def _log_login_audit(role, identifier, account_id=None):
         print(f"Login audit warning ({role}):", exc)
 
 
+def _establish_trainer_session(cur, t_user, t_name, id_number="", profile_pic_url="", remember_me=True):
+    """Populate authenticated trainer session, consent state, and audit row."""
+    cur.execute(
+        "SELECT COUNT(*) FROM login_audit WHERE role = 'trainer' AND LOWER(identifier) = LOWER(%s)",
+        (t_user,),
+    )
+    prior_logins = (cur.fetchone() or [0])[0] or 0
+    session.clear()
+    session.permanent = remember_me
+    session["user_name"] = t_name
+    session["role"] = "trainer"
+    session["trainer_username"] = t_user
+    session["id_number"] = id_number or ""
+    session["profile_pic_url"] = profile_pic_url or ""
+    session["show_welcome_toast"] = True
+    session["welcome_is_first_login"] = (prior_logins == 0)
+    session["last_activity"] = int(time.time())
+    session["consent_version"] = get_user_consent_version("trainer", trainer_username=t_user)
+    _log_login_audit("trainer", t_user)
+
+
+def _establish_guest_session(acc, remember_me=True, booking_id="", analytics_path="/login"):
+    """Claim any draft booking and populate authenticated guest session."""
+    phone_clean = clean_phone(acc.get("phone") or "")
+    if booking_id:
+        try:
+            with db_cursor(commit=True) as cur:
+                cur.execute(
+                    "UPDATE bookings SET account_id = %s WHERE id = %s AND payment_status = 'unconfirmed'",
+                    (acc["id"], booking_id),
+                )
+        except Exception as exc:
+            print("Claim draft booking warning:", exc)
+
+    session.clear()
+    session.permanent = remember_me
+    session["user_name"] = acc["owner_name"]
+    session["role"] = "guest"
+    session["guest_phone"] = phone_clean
+    session["phone"] = phone_clean
+    session["account_id"] = acc["id"]
+    session["id_number"] = acc.get("id_number") or ""
+    session["profile_pic_url"] = acc.get("profile_pic_url") or ""
+    session["email"] = acc.get("email") or ""
+    session["email_verified"] = bool(acc.get("email_verified"))
+    is_first_guest = (
+        int(acc.get("login_count") or 1) <= 1
+        and acc.get("previous_login") is None
+        and not bool(acc.get("tour_completed"))
+    )
+    session["show_welcome_toast"] = True
+    session["welcome_is_first_login"] = is_first_guest
+    session["last_activity"] = int(time.time())
+    session["consent_version"] = (acc.get("consent_version") or "").strip() if acc.get("consent_accepted") else ""
+    visitor_repo.record_request_event(
+        "login_success",
+        path=analytics_path,
+        account_id=acc["id"],
+        user_label=acc["owner_name"],
+        role_override="guest",
+    )
+
+
 def login():
     """Handle trainer, admin, and guest sign-in."""
     if request.method == "GET":
@@ -104,23 +172,14 @@ def login():
                                 "UPDATE trainers SET password_hash = %s, updated_at = CURRENT_TIMESTAMP WHERE username = %s",
                                 (hash_password(password), t_user),
                             )
-                        cur.execute(
-                            "SELECT COUNT(*) FROM login_audit WHERE role = 'trainer' AND LOWER(identifier) = LOWER(%s)",
-                            (t_user,),
+                        _establish_trainer_session(
+                            cur,
+                            t_user,
+                            t_name,
+                            id_number=id_number,
+                            profile_pic_url=profile_pic_url,
+                            remember_me=remember_me,
                         )
-                        prior_logins = (cur.fetchone() or [0])[0] or 0
-                        session.clear()
-                        session.permanent = remember_me
-                        session["user_name"] = t_name
-                        session["role"] = "trainer"
-                        session["trainer_username"] = t_user
-                        session["id_number"] = id_number or ""
-                        session["profile_pic_url"] = profile_pic_url or ""
-                        session["show_welcome_toast"] = True
-                        session["welcome_is_first_login"] = (prior_logins == 0)
-                        session["last_activity"] = int(time.time())
-                        session["consent_version"] = get_user_consent_version("trainer", trainer_username=t_user)
-                        _log_login_audit("trainer", t_user)
                         return redirect(url_for("index"))
         except Exception as db_err:
             print("LOGIN DB ERROR (trainer):", db_err)
@@ -197,43 +256,7 @@ def login():
         flash("Unable to connect to the database. Please try again in a moment.", "danger")
         return redirect(url_for("index", role="guest"))
 
-    if booking_id:
-        try:
-            with db_cursor(commit=True) as cur:
-                cur.execute(
-                    "UPDATE bookings SET account_id = %s WHERE id = %s AND payment_status = 'unconfirmed'",
-                    (acc["id"], booking_id),
-                )
-        except Exception as exc:
-            print("Claim draft booking warning:", exc)
-
-    session.clear()
-    session.permanent = remember_me
-    session["user_name"] = acc["owner_name"]
-    session["role"] = "guest"
-    session["guest_phone"] = phone_clean
-    session["phone"] = phone_clean
-    session["account_id"] = acc["id"]
-    session["id_number"] = acc.get("id_number") or ""
-    session["profile_pic_url"] = acc.get("profile_pic_url") or ""
-    session["email"] = acc.get("email") or ""
-    session["email_verified"] = bool(acc.get("email_verified"))
-    is_first_guest = (
-        int(acc.get("login_count") or 1) <= 1
-        and acc.get("previous_login") is None
-        and not bool(acc.get("tour_completed"))
-    )
-    session["show_welcome_toast"] = True
-    session["welcome_is_first_login"] = is_first_guest
-    session["last_activity"] = int(time.time())
-    session["consent_version"] = (acc.get("consent_version") or "").strip() if acc.get("consent_accepted") else ""
-    visitor_repo.record_request_event(
-        "login_success",
-        path="/login",
-        account_id=acc["id"],
-        user_label=acc["owner_name"],
-        role_override="guest",
-    )
+    _establish_guest_session(acc, remember_me=remember_me, booking_id=booking_id, analytics_path="/login")
     return redirect(url_for("index"))
 
 
@@ -593,10 +616,228 @@ def guest_check_phone_status():
     })
 
 
+def _google_redirect_uri():
+    forwarded_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    scheme = "https" if (forwarded_proto == "https" or request.is_secure) else request.scheme
+    return url_for("google_auth_callback", _external=True, _scheme=scheme)
+
+
+def _exchange_google_code(code, redirect_uri):
+    body = urllib.parse.urlencode({
+        "code": code,
+        "client_id": Config.GOOGLE_CLIENT_ID,
+        "client_secret": Config.GOOGLE_CLIENT_SECRET,
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _fetch_google_userinfo(access_token):
+    req = urllib.request.Request(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def google_auth_login():
+    """Redirect Swimmer (guest) or Coach (trainer) to Google OAuth 2.0 consent screen."""
+    role = (request.args.get("role") or "guest").strip().lower()
+    if role not in ("guest", "trainer"):
+        role = "guest"
+    booking_id = (request.args.get("booking_id") or "").strip()
+
+    if not (Config.GOOGLE_CLIENT_ID and Config.GOOGLE_CLIENT_SECRET):
+        flash("Google Sign-In is not configured yet. Please use standard login or contact Admin.", "warning")
+        return redirect(url_for("index", login="true", role=role))
+
+    state = secrets.token_urlsafe(24)
+    session["google_oauth_state"] = state
+    session["google_oauth_role"] = role
+    session["google_oauth_booking_id"] = booking_id
+
+    params = urllib.parse.urlencode({
+        "client_id": Config.GOOGLE_CLIENT_ID,
+        "redirect_uri": _google_redirect_uri(),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+def google_auth_callback():
+    """Handle Google OAuth 2.0 callback for Swimmers and Approved Coaches."""
+    oauth_role = session.pop("google_oauth_role", "guest")
+    expected_state = session.pop("google_oauth_state", None)
+    booking_id = session.pop("google_oauth_booking_id", "")
+
+    if request.args.get("error"):
+        flash("Google sign-in was cancelled or denied.", "warning")
+        return redirect(url_for("index", login="true", role=oauth_role))
+
+    state = request.args.get("state")
+    code = request.args.get("code")
+    if not expected_state or not state or not secrets.compare_digest(str(state), str(expected_state)) or not code:
+        flash("Google sign-in session expired or invalid. Please try again.", "danger")
+        return redirect(url_for("index", login="true", role=oauth_role))
+
+    if not (Config.GOOGLE_CLIENT_ID and Config.GOOGLE_CLIENT_SECRET):
+        flash("Google Sign-In is not configured.", "warning")
+        return redirect(url_for("index", login="true", role=oauth_role))
+
+    try:
+        token_data = _exchange_google_code(code, _google_redirect_uri())
+        access_token = token_data.get("access_token")
+        if not access_token:
+            raise ValueError("Missing access_token in Google OAuth response")
+        profile = _fetch_google_userinfo(access_token)
+    except Exception as exc:
+        print("Google OAuth callback error:", exc)
+        flash("Could not verify your Google account. Please try again.", "danger")
+        return redirect(url_for("index", login="true", role=oauth_role))
+
+    email = (profile.get("email") or "").strip().lower()
+    email_verified = bool(profile.get("email_verified"))
+    g_name = (profile.get("name") or "").strip()
+    g_pic = (profile.get("picture") or "").strip()
+
+    if not email or not email_verified:
+        flash("Your Google account must have a verified email address.", "danger")
+        return redirect(url_for("index", login="true", role=oauth_role))
+
+    if oauth_role == "trainer":
+        with db_cursor(commit=True) as cur:
+            cur.execute(
+                """
+                SELECT username, name, is_approved, is_blocked,
+                       COALESCE(id_number, ''), COALESCE(profile_pic_url, '')
+                FROM trainers
+                WHERE LOWER(TRIM(email)) = LOWER(%s)
+                LIMIT 1
+                """,
+                (email,),
+            )
+            row = cur.fetchone()
+            if not row:
+                flash("No registered Coach account matches this Google email. Please register as a Coach first.", "warning")
+                return redirect(url_for("register_page"))
+
+            t_user, t_name, is_approved, is_blocked, id_number, pic_url = row
+            if is_blocked:
+                flash("Your account has been suspended by the administrator.", "danger")
+                return redirect(url_for("index", login="true", role="trainer"))
+            if not is_approved:
+                flash("Your coach registration is pending Super Admin approval.", "warning")
+                return redirect(url_for("index", login="true", role="trainer"))
+
+            final_pic = pic_url
+            if not final_pic and g_pic:
+                cur.execute(
+                    "UPDATE trainers SET profile_pic_url = %s, updated_at = CURRENT_TIMESTAMP WHERE username = %s",
+                    (g_pic, t_user),
+                )
+                final_pic = g_pic
+
+            _establish_trainer_session(
+                cur,
+                t_user,
+                t_name,
+                id_number=id_number,
+                profile_pic_url=final_pic,
+                remember_me=True,
+            )
+        return redirect(url_for("index"))
+
+    # Guest / Swimmer flow
+    acc = account_repo.find_account_by_email(email, mark_login=True, picture_url=g_pic)
+    if acc:
+        if acc.get("is_blocked"):
+            flash("Your account has been suspended by the administrator.", "danger")
+            return redirect(url_for("index", login="true", role="guest"))
+        _establish_guest_session(acc, remember_me=True, booking_id=booking_id, analytics_path="/auth/google/callback")
+        return redirect(url_for("index"))
+
+    session["google_pending_profile"] = {
+        "email": email,
+        "name": g_name or email.split("@")[0],
+        "picture": g_pic,
+        "booking_id": booking_id,
+    }
+    return redirect(url_for("google_complete_phone"))
+
+
+def google_complete_phone():
+    """One-time mobile number linking step for new or unlinked Google Swimmer sign-ins."""
+    pending = session.get("google_pending_profile")
+    if not pending:
+        flash("Please sign in with Google first.", "info")
+        return redirect(url_for("index", login="true", role="guest"))
+
+    if request.method == "GET":
+        return render_template(
+            "google_complete_phone.html",
+            google_email=pending["email"],
+            google_name=pending.get("name") or "",
+            google_picture=pending.get("picture") or "",
+        )
+
+    raw_phone = (request.form.get("phone") or "").strip()
+    submitted_name = (request.form.get("name") or pending.get("name") or "").strip()
+    phone_clean = clean_phone(raw_phone)
+    is_valid, phone_err = validate_contact_number(phone_clean)
+    if not is_valid:
+        flash(phone_err or "Please enter a valid 10-digit mobile number.", "danger")
+        return render_template(
+            "google_complete_phone.html",
+            google_email=pending["email"],
+            google_name=submitted_name,
+            google_picture=pending.get("picture") or "",
+        )
+
+    existing = account_repo.get_guest_recovery_info(phone_clean)
+    if existing["found"] and existing["is_blocked"]:
+        session.pop("google_pending_profile", None)
+        flash("Your account has been suspended by the administrator.", "danger")
+        return redirect(url_for("index", login="true", role="guest"))
+
+    acc = account_repo.get_or_create_guest_account(
+        phone_clean,
+        submitted_name or "Guest Swimmer",
+        email=pending["email"],
+        mark_login=True,
+    )
+    acc = account_repo.link_google_email_to_account(
+        acc["id"],
+        pending["email"],
+        picture_url=pending.get("picture") or "",
+    ) or acc
+
+    booking_id = pending.get("booking_id") or ""
+    session.pop("google_pending_profile", None)
+    _establish_guest_session(acc, remember_me=True, booking_id=booking_id, analytics_path="/auth/google/complete-phone")
+    flash("Google account connected successfully!", "success")
+    return redirect(url_for("index"))
+
+
 def register_authentication_routes(app):
     """Register authentication and recovery routes (+ canonical /pages and /api/v1 aliases)."""
     app.add_url_rule("/login", endpoint="login", view_func=login, methods=["GET", "POST"])
     app.add_url_rule("/pages/login", endpoint="pages_login", view_func=login, methods=["GET", "POST"])
+    app.add_url_rule("/auth/google/login", endpoint="google_auth_login", view_func=google_auth_login, methods=["GET"])
+    app.add_url_rule("/auth/google/callback", endpoint="google_auth_callback", view_func=google_auth_callback, methods=["GET"])
+    app.add_url_rule("/auth/google/complete-phone", endpoint="google_complete_phone", view_func=google_complete_phone, methods=["GET", "POST"])
     app.add_url_rule("/forgot-password", endpoint="forgot_password", view_func=forgot_password, methods=["GET", "POST"])
     app.add_url_rule("/pages/forgot-password", endpoint="pages_forgot_password", view_func=forgot_password, methods=["GET", "POST"])
     app.add_url_rule("/verify-otp", endpoint="verify_otp", view_func=verify_otp, methods=["POST"])

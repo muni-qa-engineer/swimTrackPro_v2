@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Complete Google Sign-In | SwimTrackPro{% endblock %}
+{% block page_title %}Link Mobile Number{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 480px;">
+    <div class="glass-panel p-4 p-md-5 animate-slide-up" style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 20px;">
+        <div class="text-center mb-4">
+            {% if google_picture %}
+                <img src="{{ google_picture }}" alt="Google Profile" class="rounded-circle mb-3 shadow" style="width: 68px; height: 68px; object-fit: cover; border: 2px solid #38bdf8;">
+            {% else %}
+                <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle" style="width: 64px; height: 64px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 1.6rem; color: #38bdf8;">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+            {% endif %}
+            <h3 class="font-display text-white fw-bold mb-1" style="font-size: 1.35rem;">One Quick Step</h3>
+            <p class="text-muted small mb-2">Link your 10-digit mobile number to finish setting up your SwimTrackPro account.</p>
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill" style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; font-size: 0.78rem;">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>Verified Google Email: {{ google_email }}</span>
+            </div>
+        </div>
+
+        <form action="{{ url_for('google_complete_phone') }}" method="POST">
+            <div class="mb-3">
+                <label for="googleLinkName" class="form-label text-muted small fw-semibold text-uppercase">Full Name</label>
+                <input type="text" id="googleLinkName" name="name" class="form-control" value="{{ google_name }}" maxlength="80" required style="background: rgba(0, 0, 0, 0.4); color: white; border: 1px solid rgba(255, 255, 255, 0.14);">
+            </div>
+
+            <div class="mb-4">
+                <label for="googleLinkPhone" class="form-label text-muted small fw-semibold text-uppercase">10-Digit Mobile Number <span class="text-danger">*</span></label>
+                <input type="tel" id="googleLinkPhone" name="phone" class="form-control" placeholder="Enter 10-digit mobile number" maxlength="10" pattern="[0-9]{10}" inputmode="numeric" required autofocus style="background: rgba(0, 0, 0, 0.4); color: white; border: 1px solid rgba(255, 255, 255, 0.14);">
+                <small class="text-muted d-block mt-1" style="font-size: 0.76rem;">If you already have bookings on this number, your Google account will automatically link to them.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2.5 fw-bold rounded-pill mb-3">
+                Continue to Dashboard <i class="fa-solid fa-arrow-right ms-1"></i>
+            </button>
+            <div class="text-center">
+                <a href="/?login=true&role=guest" class="text-muted small text-decoration-none">Cancel &amp; return to login</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

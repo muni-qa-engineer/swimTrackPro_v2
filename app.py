@@ -112,6 +112,7 @@ def create_app():
             "current_id_number": session.get("id_number", ""),
             "current_profile_pic": raw_pic,
             "current_profile_pic_url": pic_url,
+            "google_oauth_enabled": bool(Config.GOOGLE_CLIENT_ID and Config.GOOGLE_CLIENT_SECRET),
             "terms_version": terms_meta["version"],
             "terms_updated_at": terms_meta["updated_at"],
             "requires_terms_acceptance": requires_terms_acceptance,
