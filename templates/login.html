@@ -2670,15 +2670,14 @@ document.addEventListener('DOMContentLoaded', initGallery);
       <div class="modal-body pt-0">
         
         <div class="login-container">
-            <div class="mb-3">
-                <div class="d-flex align-items-center gap-2.5 mb-1">
-                    <span class="logo-icon d-inline-flex align-items-center justify-content-center" style="width: 40px; height: 40px; border-radius: 12px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); box-shadow: 0 0 14px rgba(6, 182, 212, 0.18); font-size: 1.35rem; cursor: pointer; flex-shrink: 0;" title="SwimTrackPro">🏊🏼‍♂️</span>
-                    <h2 id="loginModalTitle" class="font-display mb-0" style="line-height: 1.15;">
-                        <span style="display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: #94a3b8; margin-bottom: 2px;">Sign in to</span>
-                        <span style="font-size: 1.48rem; font-weight: 900; letter-spacing: -0.02em; background: linear-gradient(135deg, #ffffff 0%, #bfdbfe 42%, #60a5fa 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 8px rgba(96, 165, 250, 0.25));">SwimTrack</span><span style="font-size: 1.48rem; font-weight: 900; letter-spacing: -0.02em; background: linear-gradient(135deg, #38bdf8 0%, #00A3FE 60%, #22d3ee 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 12px rgba(6, 182, 212, 0.4));">Pro</span>
+            <div style="display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.25rem;">
+                <span class="logo-icon d-inline-flex align-items-center justify-content-center" style="width: 46px; height: 46px; border-radius: 13px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); box-shadow: 0 0 16px rgba(6, 182, 212, 0.22); font-size: 1.45rem; cursor: pointer; flex-shrink: 0;" title="SwimTrackPro">🏊🏼‍♂️</span>
+                <div style="display: flex; flex-direction: column; justify-content: center; min-width: 0;">
+                    <h2 id="loginModalTitle" class="font-display mb-0" style="line-height: 1.1; margin: 0 0 0.24rem 0; letter-spacing: -0.02em;">
+                        <span style="font-size: 1.52rem; font-weight: 900; background: linear-gradient(135deg, #ffffff 0%, #bfdbfe 42%, #60a5fa 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 8px rgba(96, 165, 250, 0.25));">SwimTrack</span><span style="font-size: 1.52rem; font-weight: 900; background: linear-gradient(135deg, #38bdf8 0%, #00A3FE 60%, #22d3ee 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 12px rgba(6, 182, 212, 0.4));">Pro</span>
                     </h2>
+                    <p id="loginModalSubtitle" class="mb-0" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #94a3b8; line-height: 1.2;">SWIM MORE. FEAR LESS</p>
                 </div>
-                <p id="loginModalSubtitle" class="text-muted mb-0 mt-1.5" style="font-size: 0.84rem;">Log in to manage your swimming sessions</p>
             </div>
             
             <div class="role-toggle">
@@ -3458,7 +3457,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
         
         submitBtn.querySelector('span').textContent = 'Login as Trainer';
         const modalSub = document.getElementById('loginModalSubtitle');
-        if (modalSub) modalSub.textContent = 'Log in to manage your coaching sessions';
+        if (modalSub) modalSub.textContent = 'SWIM MORE. FEAR LESS';
         const nameLbl = document.getElementById('nameFieldLabel');
         if (nameLbl) nameLbl.textContent = 'Coach Username';
         if (nameInput) nameInput.placeholder = 'Enter coach username';
@@ -3498,7 +3497,7 @@ document.addEventListener('DOMContentLoaded', initGallery);
         
         submitBtn.querySelector('span').textContent = 'Login as Guest';
         const modalSub = document.getElementById('loginModalSubtitle');
-        if (modalSub) modalSub.textContent = 'Log in to manage your swimming sessions';
+        if (modalSub) modalSub.textContent = 'SWIM MORE. FEAR LESS';
         const nameLbl = document.getElementById('nameFieldLabel');
         if (nameLbl) nameLbl.textContent = 'Full Name';
         if (nameInput) nameInput.placeholder = 'Enter your name';
