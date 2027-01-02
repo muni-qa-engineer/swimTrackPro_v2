@@ -449,7 +449,10 @@
             outline-offset: 2px;
         }
         .stp-info-popover {
-            max-width: min(320px, calc(100vw - 2rem));
+            position: fixed;
+            inset: auto;
+            margin: 0;
+            max-width: min(320px, calc(100vw - 24px));
             padding: 0.75rem 0.95rem;
             border-radius: 12px;
             background: rgba(15, 23, 42, 0.98);
@@ -459,6 +462,7 @@
             font-size: 0.82rem;
             line-height: 1.48;
             text-align: left;
+            z-index: 1080;
         }
         [popover].stp-info-popover:is(:popover-open, .\:popover-open) {
             display: block;
@@ -466,14 +470,6 @@
         @supports not selector(:popover-open) {
             [popover].stp-info-popover:not(.\:popover-open) {
                 display: none;
-            }
-        }
-        @supports (position-area: block-end) {
-            [popover].stp-info-popover {
-                inset: auto;
-                margin: 0.4rem 0 0 0;
-                position-area: block-end span-inline-end;
-                position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
             }
         }
     </style>
@@ -887,14 +883,59 @@
         if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
             import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
         }
+
+        let activeTipPair = null;
+        function positionStpInfoPopover(btn, pop) {
+            if (!btn || !pop) return;
+            const rect = btn.getBoundingClientRect();
+            const popRect = pop.getBoundingClientRect();
+            const margin = 12;
+            const gap = 8;
+            const vw = window.innerWidth || document.documentElement.clientWidth;
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            const pw = popRect.width || Math.min(320, vw - margin * 2);
+            const ph = popRect.height || 100;
+
+            let left = rect.left;
+            if (left + pw > vw - margin) {
+                left = Math.max(margin, vw - pw - margin);
+            }
+            if (left < margin) left = margin;
+
+            let top = rect.bottom + gap;
+            if (top + ph > vh - margin && rect.top - ph - gap >= margin) {
+                top = rect.top - ph - gap;
+            } else if (top + ph > vh - margin) {
+                top = Math.max(margin, vh - ph - margin);
+            }
+
+            pop.style.left = `${Math.round(left)}px`;
+            pop.style.top = `${Math.round(top)}px`;
+        }
+
         document.addEventListener('toggle', (ev) => {
             const pop = ev.target;
-            if (!pop || !pop.id) return;
-            const expanded = ev.newState === 'open' ? 'true' : 'false';
-            document.querySelectorAll(`[popovertarget="${CSS.escape(pop.id)}"]`).forEach((btn) => {
-                btn.setAttribute('aria-expanded', expanded);
+            if (!pop || !pop.id || !pop.classList.contains('stp-info-popover')) return;
+            const isOpen = ev.newState === 'open';
+            const triggers = document.querySelectorAll(`[popovertarget="${CSS.escape(pop.id)}"]`);
+            triggers.forEach((btn) => {
+                btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             });
+            if (isOpen && triggers.length > 0) {
+                activeTipPair = { btn: triggers[0], pop };
+                positionStpInfoPopover(triggers[0], pop);
+            } else if (!isOpen && activeTipPair && activeTipPair.pop === pop) {
+                activeTipPair = null;
+            }
         }, true);
+
+        const repositionActive = () => {
+            if (activeTipPair) {
+                positionStpInfoPopover(activeTipPair.btn, activeTipPair.pop);
+            }
+        };
+        window.addEventListener('resize', repositionActive, { passive: true });
+        window.addEventListener('scroll', repositionActive, { passive: true });
 
         const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
         document.querySelectorAll('[data-stp-tip][popovertarget]').forEach((btn) => {
@@ -917,9 +958,12 @@
                 cancelHide();
                 if (!pop.matches(':popover-open')) {
                     try {
-                        pop.showPopover();
-                        openedByHover = true;
-                    } catch (_e) {}
+                        pop.showPopover({ source: btn });
+                    } catch (_e) {
+                        try { pop.showPopover(); } catch (_e2) {}
+                    }
+                    openedByHover = true;
+                    positionStpInfoPopover(btn, pop);
                 }
             });
             btn.addEventListener('mouseleave', scheduleHide);
