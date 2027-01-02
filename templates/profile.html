@@ -198,12 +198,17 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 0.85rem;
         padding: 0.9rem 1.1rem;
         border-radius: 12px;
         background: rgba(255, 255, 255, 0.02);
         border: 1px solid rgba(255, 255, 255, 0.06);
         margin-bottom: 0.65rem;
         transition: background 0.2s ease;
+    }
+    .stp-toggle-item > div:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .stp-toggle-item:hover {
         background: rgba(255, 255, 255, 0.04);
@@ -212,13 +217,19 @@
         position: relative;
         display: inline-block;
         width: 46px;
+        min-width: 46px;
+        max-width: 46px;
         height: 25px;
+        flex: 0 0 46px;
+        flex-shrink: 0;
         margin-bottom: 0;
     }
     .stp-switch input {
+        position: absolute;
         opacity: 0;
         width: 0;
         height: 0;
+        margin: 0;
     }
     .stp-slider {
         position: absolute;
