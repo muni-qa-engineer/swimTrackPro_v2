@@ -1129,15 +1129,32 @@ function showMyIdCard() {
             const removeBtn = document.getElementById('removePhotoBtn');
 
             if (data.photo) {
+                const rawPic = String(data.photo).trim();
+                const normalizedPic = (rawPic.startsWith('http://') || rawPic.startsWith('https://') || rawPic.startsWith('data:') || rawPic.startsWith('/'))
+                    ? rawPic
+                    : ('/static/profile_pictures/' + rawPic);
                 if (photoEl) {
-                    photoEl.src = data.photo + '?t=' + cacheBuster;
+                    photoEl.onerror = function() {
+                        photoEl.style.display = 'none';
+                        if (placeholderEl) {
+                            placeholderEl.classList.remove('d-none');
+                            placeholderEl.classList.add('d-flex');
+                        }
+                    };
+                    photoEl.src = normalizedPic + (normalizedPic.startsWith('data:') ? '' : ((normalizedPic.includes('?') ? '&' : '?') + 't=' + cacheBuster));
                     photoEl.style.display = 'block';
                 }
-                if (placeholderEl) placeholderEl.style.display = 'none';
+                if (placeholderEl) {
+                    placeholderEl.classList.add('d-none');
+                    placeholderEl.classList.remove('d-flex');
+                }
                 if (removeBtn) removeBtn.style.display = 'block';
             } else {
                 if (photoEl) photoEl.style.display = 'none';
-                if (placeholderEl) placeholderEl.style.display = 'flex';
+                if (placeholderEl) {
+                    placeholderEl.classList.remove('d-none');
+                    placeholderEl.classList.add('d-flex');
+                }
                 if (removeBtn) removeBtn.style.display = 'none';
             }
 
@@ -1247,7 +1264,10 @@ function saveCroppedPhoto() {
                         photoEl.src = data.photo + '?t=' + uploadBuster;
                         photoEl.style.display = 'block';
                     }
-                    if (placeholderEl) placeholderEl.style.display = 'none';
+                    if (placeholderEl) {
+                        placeholderEl.classList.add('d-none');
+                        placeholderEl.classList.remove('d-flex');
+                    }
                     if (removeBtn) removeBtn.style.display = 'block';
                 }
             } else {
@@ -1303,7 +1323,10 @@ function removeIdCardPhoto(elem) {
             } else {
                 if (photoEl) photoEl.style.display = 'none';
                 const placeholderEl = document.getElementById('noPhotoPlaceholder');
-                if (placeholderEl) placeholderEl.style.display = 'flex';
+                if (placeholderEl) {
+                    placeholderEl.classList.remove('d-none');
+                    placeholderEl.classList.add('d-flex');
+                }
                 elem.style.display = 'none';
             }
         } else {

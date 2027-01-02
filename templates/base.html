@@ -1059,11 +1059,13 @@
             if (bustedUrl) {
                 idCardPhoto.src = bustedUrl;
                 idCardPhoto.style.display = 'block';
-                idCardPlaceholder.style.display = 'none';
+                idCardPlaceholder.classList.add('d-none');
+                idCardPlaceholder.classList.remove('d-flex');
                 if (idCardRemoveBtn) idCardRemoveBtn.style.display = 'block';
             } else {
                 idCardPhoto.style.display = 'none';
-                idCardPlaceholder.style.display = 'flex';
+                idCardPlaceholder.classList.remove('d-none');
+                idCardPlaceholder.classList.add('d-flex');
                 if (idCardRemoveBtn) idCardRemoveBtn.style.display = 'none';
             }
         }
