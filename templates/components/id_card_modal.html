@@ -1235,17 +1235,21 @@ function saveCroppedPhoto() {
                     if (cropModalInstance) cropModalInstance.hide();
                 }
 
-                const uploadBuster = new Date().getTime();
-                const photoEl = document.getElementById('idCardPhoto');
-                const placeholderEl = document.getElementById('noPhotoPlaceholder');
-                const removeBtn = document.getElementById('removePhotoBtn');
+                if (typeof window.syncGlobalProfileAvatar === 'function') {
+                    window.syncGlobalProfileAvatar(data.photo);
+                } else {
+                    const uploadBuster = new Date().getTime();
+                    const photoEl = document.getElementById('idCardPhoto');
+                    const placeholderEl = document.getElementById('noPhotoPlaceholder');
+                    const removeBtn = document.getElementById('removePhotoBtn');
 
-                if (photoEl) {
-                    photoEl.src = data.photo + '?t=' + uploadBuster;
-                    photoEl.style.display = 'block';
+                    if (photoEl) {
+                        photoEl.src = data.photo + '?t=' + uploadBuster;
+                        photoEl.style.display = 'block';
+                    }
+                    if (placeholderEl) placeholderEl.style.display = 'none';
+                    if (removeBtn) removeBtn.style.display = 'block';
                 }
-                if (placeholderEl) placeholderEl.style.display = 'none';
-                if (removeBtn) removeBtn.style.display = 'block';
             } else {
                 alert(data.error || "Failed to upload photo.");
             }
@@ -1294,10 +1298,14 @@ function removeIdCardPhoto(elem) {
     .then(data => {
         if (photoEl) photoEl.style.opacity = '1';
         if (data.success) {
-            if (photoEl) photoEl.style.display = 'none';
-            const placeholderEl = document.getElementById('noPhotoPlaceholder');
-            if (placeholderEl) placeholderEl.style.display = 'flex';
-            elem.style.display = 'none';
+            if (typeof window.syncGlobalProfileAvatar === 'function') {
+                window.syncGlobalProfileAvatar('');
+            } else {
+                if (photoEl) photoEl.style.display = 'none';
+                const placeholderEl = document.getElementById('noPhotoPlaceholder');
+                if (placeholderEl) placeholderEl.style.display = 'flex';
+                elem.style.display = 'none';
+            }
         } else {
             alert(data.error || "Failed to remove photo.");
         }

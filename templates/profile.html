@@ -1622,16 +1622,8 @@
             .then(data => {
                 avatarWrap.style.opacity = '1';
                 if (data.success && data.photo) {
-                    if (avatarImg) {
-                        avatarImg.src = data.photo;
-                    } else {
-                        avatarWrap.innerHTML = `
-                            <img id="profileAvatarImg" src="${data.photo}" alt="Profile Photo">
-                            <div class="profile-avatar-overlay">
-                                <i class="fa-solid fa-camera fs-5 mb-1"></i>
-                                <span>Upload</span>
-                            </div>
-                        `;
+                    if (typeof window.syncGlobalProfileAvatar === 'function') {
+                        window.syncGlobalProfileAvatar(data.photo, { skipGlobal: {{ 'true' if is_admin_override else 'false' }} });
                     }
                     alert('Profile photo updated successfully!');
                 } else {

@@ -1548,21 +1548,36 @@ def api_upload_id_card_photo():
         return jsonify({"error": "No file selected."}), 400
 
     role = session.get("role", "guest")
-    cloud_url = upload_image(file, folder=f"swimtrackpro/{role}_id_cards")
+    target_id = (request.form.get("target_id_number") or "").strip().upper()
+    is_admin_target = role == "admin" and bool(target_id) and target_id != "STPA0001"
+
+    folder_role = "trainer" if (is_admin_target and target_id.startswith("STPC")) else ("guest" if is_admin_target else role)
+    cloud_url = upload_image(file, folder=f"swimtrackpro/{folder_role}_id_cards")
     if not cloud_url:
         return jsonify({"error": "Failed to upload image to Cloudinary"}), 500
 
-    if role == "trainer":
+    if is_admin_target:
+        if target_id.startswith("STPC"):
+            with db_cursor(commit=True) as cur:
+                cur.execute("UPDATE trainers SET profile_pic_url = %s WHERE UPPER(id_number) = %s", (cloud_url, target_id))
+            invalidate_cache("coaches:")
+        else:
+            with db_cursor(commit=True) as cur:
+                cur.execute("UPDATE accounts SET profile_pic_url = %s WHERE UPPER(id_number) = %s", (cloud_url, target_id))
+    elif role == "trainer":
         trainer_user = session.get("trainer_username") or ""
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE trainers SET profile_pic_url = %s WHERE LOWER(username) = LOWER(%s)", (cloud_url, trainer_user))
         invalidate_cache("coaches:")
+        session["profile_pic_url"] = cloud_url
     elif role == "admin":
         set_setting("admin_profile_pic", cloud_url)
+        session["profile_pic_url"] = cloud_url
     else:
         phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE accounts SET profile_pic_url = %s WHERE phone = %s", (cloud_url, phone))
+        session["profile_pic_url"] = cloud_url
 
     return jsonify({"success": True, "photo": cloud_url})
 
@@ -1572,23 +1587,42 @@ def api_remove_id_card_photo():
         return jsonify({"error": "Not logged in"}), 401
 
     role = session.get("role", "guest")
+    target_id = (request.form.get("target_id_number") or (request.get_json(silent=True) or {}).get("target_id_number") or "").strip().upper()
+    is_admin_target = role == "admin" and bool(target_id) and target_id != "STPA0001"
     old_url = ""
-    if role == "trainer":
+
+    if is_admin_target:
+        with db_cursor(commit=True) as cur:
+            if target_id.startswith("STPC"):
+                cur.execute("SELECT COALESCE(profile_pic_url, '') FROM trainers WHERE UPPER(id_number) = %s", (target_id,))
+                row = cur.fetchone()
+                old_url = row[0] if row else ""
+                cur.execute("UPDATE trainers SET profile_pic_url = '' WHERE UPPER(id_number) = %s", (target_id,))
+                invalidate_cache("coaches:")
+            else:
+                cur.execute("SELECT COALESCE(profile_pic_url, '') FROM accounts WHERE UPPER(id_number) = %s", (target_id,))
+                row = cur.fetchone()
+                old_url = row[0] if row else ""
+                cur.execute("UPDATE accounts SET profile_pic_url = '' WHERE UPPER(id_number) = %s", (target_id,))
+    elif role == "trainer":
         trainer_user = session.get("trainer_username") or ""
         t = trainer_repo.get_trainer_by_username(trainer_user)
         old_url = (t or {}).get("profile_pic_url") or ""
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE trainers SET profile_pic_url = '' WHERE LOWER(username) = LOWER(%s)", (trainer_user,))
         invalidate_cache("coaches:")
+        session["profile_pic_url"] = ""
     elif role == "admin":
         old_url = get_setting("admin_profile_pic", "")
         set_setting("admin_profile_pic", "")
+        session["profile_pic_url"] = ""
     else:
         phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
         acc = account_repo.find_account_by_phone(phone) if phone else None
         old_url = (acc or {}).get("profile_pic_url") or ""
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE accounts SET profile_pic_url = '' WHERE phone = %s", (phone,))
+        session["profile_pic_url"] = ""
 
     if old_url and old_url.startswith("http"):
         delete_image(old_url)

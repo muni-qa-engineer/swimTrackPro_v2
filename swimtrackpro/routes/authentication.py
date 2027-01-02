@@ -13,6 +13,7 @@ from core.responses import get_payload
 from core.security import check_rate_limit, clean_phone, hash_password, verify_password
 from repositories import account_repo, trainer_repo, visitor_repo
 from services.cloudinary_service import upload_image
+from services.settings_service import get_setting
 from services.terms_service import get_terms_metadata, get_user_consent_version
 from services.email_service import (
     send_coach_registration_admin_alert,
@@ -80,7 +81,8 @@ def login():
             with db_cursor(commit=True) as cur:
                 cur.execute(
                     """
-                    SELECT username, password_hash, name, is_approved, is_blocked, COALESCE(id_number, '')
+                    SELECT username, password_hash, name, is_approved, is_blocked, COALESCE(id_number, ''),
+                           COALESCE(profile_pic_url, '')
                     FROM trainers
                     WHERE LOWER(username) = LOWER(%s)
                     """,
@@ -88,7 +90,7 @@ def login():
                 )
                 row = cur.fetchone()
                 if row:
-                    t_user, stored_hash, t_name, is_approved, is_blocked, id_number = row
+                    t_user, stored_hash, t_name, is_approved, is_blocked, id_number, profile_pic_url = row
                     matched, needs_upgrade = verify_password(stored_hash, password)
                     if matched:
                         if is_blocked:
@@ -113,6 +115,7 @@ def login():
                         session["role"] = "trainer"
                         session["trainer_username"] = t_user
                         session["id_number"] = id_number or ""
+                        session["profile_pic_url"] = profile_pic_url or ""
                         session["show_welcome_toast"] = True
                         session["welcome_is_first_login"] = (prior_logins == 0)
                         session["last_activity"] = int(time.time())
@@ -148,6 +151,7 @@ def login():
             session["user_name"] = "Admin"
             session["role"] = "admin"
             session["id_number"] = "STPA0001"
+            session["profile_pic_url"] = get_setting("admin_profile_pic", "") or ""
             session["show_welcome_toast"] = True
             session["welcome_is_first_login"] = (prior_admin_logins == 0)
             session["last_activity"] = int(time.time())
@@ -211,6 +215,7 @@ def login():
     session["phone"] = phone_clean
     session["account_id"] = acc["id"]
     session["id_number"] = acc.get("id_number") or ""
+    session["profile_pic_url"] = acc.get("profile_pic_url") or ""
     session["email"] = acc.get("email") or ""
     session["email_verified"] = bool(acc.get("email_verified"))
     is_first_guest = (

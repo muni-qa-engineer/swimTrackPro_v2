@@ -7,9 +7,11 @@ from flask import Flask, flash, jsonify, redirect, request, session, url_for
 
 from core.config import Config
 from core.db import get_compat_pg_connection, release_request_db
-from repositories import notice_repo
-from routes.api_v1 import api_v1_bp, get_notice_identity
+from core.security import clean_phone
+from repositories import account_repo, notice_repo, trainer_repo
 from services.promotion_service import get_active_promotion
+from routes.api_v1 import api_v1_bp, get_notice_identity
+from services.settings_service import get_setting
 from services.terms_service import get_terms_metadata, resolve_session_consent_state
 from swimtrackpro.routes.authentication import register_authentication_routes
 from swimtrackpro.routes.bookings import register_bookings_routes
@@ -80,11 +82,36 @@ def create_app():
         terms_meta = get_terms_metadata()
         skip_terms_overlay = request.path in ("/terms-agreement", "/pages/terms-agreement", "/logout")
         requires_terms_acceptance = False if skip_terms_overlay else resolve_session_consent_state(session)
+
+        raw_pic = ""
+        if "user_name" in session:
+            if "profile_pic_url" in session:
+                raw_pic = (session.get("profile_pic_url") or "").strip()
+            else:
+                sess_role = session.get("role", "guest")
+                if sess_role == "trainer":
+                    t_obj = trainer_repo.get_trainer_by_username(session.get("trainer_username") or session.get("user_name") or "")
+                    raw_pic = ((t_obj or {}).get("profile_pic_url") or "").strip()
+                elif sess_role == "admin":
+                    raw_pic = (get_setting("admin_profile_pic", "") or "").strip()
+                else:
+                    g_phone = clean_phone(session.get("guest_phone") or session.get("phone") or "")
+                    acc = account_repo.find_account_by_phone(g_phone) if g_phone else None
+                    raw_pic = ((acc or {}).get("profile_pic_url") or "").strip()
+                session["profile_pic_url"] = raw_pic
+
+        if raw_pic:
+            pic_url = raw_pic if raw_pic.startswith(("http://", "https://", "data:", "/")) else url_for("static", filename="profile_pictures/" + raw_pic)
+        else:
+            pic_url = ""
+
         return {
             "active_promotion": promo,
             "unread_notices_count": notice_ctx["unread_notices_count"],
             "all_notices": notice_ctx["all_notices"],
             "current_id_number": session.get("id_number", ""),
+            "current_profile_pic": raw_pic,
+            "current_profile_pic_url": pic_url,
             "terms_version": terms_meta["version"],
             "terms_updated_at": terms_meta["updated_at"],
             "requires_terms_acceptance": requires_terms_acceptance,

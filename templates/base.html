@@ -582,19 +582,31 @@
                                     <div style="font-weight: 700; font-size: 0.9rem; line-height: 1.2;">Super Admin</div>
                                     <div class="text-muted" style="font-size: 0.75rem;">admin@swimtrackpro.com</div>
                                 </div>
-                                <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: white; pointer-events: none; box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);">
-                                    👑
+                                <div id="navHeaderAvatarSlot" data-role="{{ session.get('role') }}" style="width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: white; pointer-events: none; box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);">
+                                    {% if current_profile_pic_url %}
+                                        <img src="{{ current_profile_pic_url }}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                    {% else %}
+                                        👑
+                                    {% endif %}
                                 </div>
                             {% else %}
-                                <i class="fa-solid fa-user"></i>
+                                <span id="navHeaderAvatarSlot" data-role="{{ session.get('role') }}" style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                                    {% if current_profile_pic_url %}
+                                        <img src="{{ current_profile_pic_url }}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                    {% else %}
+                                        <i class="fa-solid fa-user"></i>
+                                    {% endif %}
+                                </span>
                             {% endif %}
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark" aria-labelledby="avatarDropdown" style="min-width: 260px; padding: 0.75rem; border-radius: 14px; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.7), 0 0 20px rgba(6, 182, 212, 0.15);">
                             <!-- Profile Header Card inside Dropdown (KAN-16: Circle Icon, Name, ID with clean gap) -->
                             <li style="padding: 0.75rem 0.95rem; background: rgba(255, 255, 255, 0.04); border-radius: 12px; margin-bottom: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.08);">
                                 <div class="d-flex align-items-center gap-3">
-                                    <div style="width: 42px; height: 42px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); border: 2px solid rgba(56, 189, 248, 0.5); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: #38bdf8; flex-shrink: 0; box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">
-                                        {% if session.get('role') == 'admin' %}
+                                    <div id="navDropdownAvatarSlot" data-role="{{ session.get('role') }}" style="width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: rgba(56, 189, 248, 0.15); border: 2px solid rgba(56, 189, 248, 0.5); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: #38bdf8; flex-shrink: 0; box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">
+                                        {% if current_profile_pic_url %}
+                                            <img src="{{ current_profile_pic_url }}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                        {% elif session.get('role') == 'admin' %}
                                             👑
                                         {% elif session.get('role') == 'trainer' %}
                                             <i class="fa-solid fa-chalkboard-user"></i>
@@ -977,6 +989,85 @@
             pop.addEventListener('mouseleave', scheduleHide);
         });
     })();
+
+    window.syncGlobalProfileAvatar = function(photoUrl, opts) {
+        const options = opts || {};
+        const cleanUrl = (photoUrl || '').trim();
+        const bustedUrl = cleanUrl
+            ? (cleanUrl.startsWith('data:') ? cleanUrl : (cleanUrl + (cleanUrl.includes('?') ? '&' : '?') + 't=' + Date.now()))
+            : '';
+
+        if (!options.skipGlobal) {
+            const headerSlot = document.getElementById('navHeaderAvatarSlot');
+            if (headerSlot) {
+                const role = headerSlot.getAttribute('data-role') || 'guest';
+                headerSlot.innerHTML = bustedUrl
+                    ? `<img src="${bustedUrl}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: block;">`
+                    : (role === 'admin' ? '👑' : '<i class="fa-solid fa-user"></i>');
+            }
+            const dropdownSlot = document.getElementById('navDropdownAvatarSlot');
+            if (dropdownSlot) {
+                const role = dropdownSlot.getAttribute('data-role') || 'guest';
+                const fallback = role === 'admin'
+                    ? '👑'
+                    : (role === 'trainer' ? '<i class="fa-solid fa-chalkboard-user"></i>' : '<i class="fa-solid fa-person-swimming"></i>');
+                dropdownSlot.innerHTML = bustedUrl
+                    ? `<img src="${bustedUrl}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: block;">`
+                    : fallback;
+            }
+            const mobileSlot = document.getElementById('mobileNavAvatarSlot');
+            if (mobileSlot) {
+                const fallbackInitial = mobileSlot.getAttribute('data-initial') || 'U';
+                mobileSlot.innerHTML = bustedUrl
+                    ? `<img src="${bustedUrl}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;">`
+                    : fallbackInitial;
+            }
+        }
+
+        const profileWrap = document.getElementById('profileAvatarWrap');
+        if (profileWrap) {
+            let profileImg = document.getElementById('profileAvatarImg');
+            if (bustedUrl) {
+                if (profileImg) {
+                    profileImg.src = bustedUrl;
+                } else {
+                    profileWrap.innerHTML = `
+                        <img id="profileAvatarImg" src="${bustedUrl}" alt="Profile Photo">
+                        <div class="profile-avatar-overlay">
+                            <i class="fa-solid fa-camera fs-5 mb-1"></i>
+                            <span>Upload</span>
+                        </div>
+                    `;
+                }
+            } else {
+                const role = (document.getElementById('navHeaderAvatarSlot') || {}).getAttribute ? (document.getElementById('navHeaderAvatarSlot').getAttribute('data-role') || 'guest') : 'guest';
+                const emoji = role === 'trainer' ? '👨‍🏫' : (role === 'admin' ? '🛡️' : '🏊‍♂️');
+                profileWrap.innerHTML = `
+                    <div id="profileAvatarFallback" class="fs-1">${emoji}</div>
+                    <div class="profile-avatar-overlay">
+                        <i class="fa-solid fa-camera fs-5 mb-1"></i>
+                        <span>Upload</span>
+                    </div>
+                `;
+            }
+        }
+
+        const idCardPhoto = document.getElementById('idCardPhoto');
+        const idCardPlaceholder = document.getElementById('noPhotoPlaceholder');
+        const idCardRemoveBtn = document.getElementById('removePhotoBtn');
+        if (idCardPhoto && idCardPlaceholder) {
+            if (bustedUrl) {
+                idCardPhoto.src = bustedUrl;
+                idCardPhoto.style.display = 'block';
+                idCardPlaceholder.style.display = 'none';
+                if (idCardRemoveBtn) idCardRemoveBtn.style.display = 'block';
+            } else {
+                idCardPhoto.style.display = 'none';
+                idCardPlaceholder.style.display = 'flex';
+                if (idCardRemoveBtn) idCardRemoveBtn.style.display = 'none';
+            }
+        }
+    };
     </script>
     {% if requires_terms_acceptance %}
     <script>

@@ -32,7 +32,8 @@ def get_admin_dashboard_data(current_user, data=None):
                    NULLIF(TRIM(al.active_location), ''),
                    NULLIF(TRIM(t.residence_location), ''),
                    ''
-               ) AS active_location
+               ) AS active_location,
+               COALESCE(t.profile_pic_url, '') AS profile_pic_url
         FROM trainers t
         LEFT JOIN (
             SELECT DISTINCT ON (LOWER(trainer_username))
@@ -70,6 +71,7 @@ def get_admin_dashboard_data(current_user, data=None):
             'qualification_status': row[16] or "pending",
             'is_active': bool(row[17]),
             'active_location': row[18] or (row[7] or ""),
+            'profile_pic': row[19] or "",
         })
 
     # Fetch recent guest account activity

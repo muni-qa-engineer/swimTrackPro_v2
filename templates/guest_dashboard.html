@@ -1744,7 +1744,10 @@ dialog.feedback-bottom-overlay[data-closing] {
         
         const avatarContainer = document.getElementById('modalCoachAvatar');
         if (coach.profile_pic) {
-            avatarContainer.innerHTML = `<img src="/static/profile_pictures/${coach.profile_pic}" style="width: 100%; height: 100%; object-fit: cover;">`;
+            const picSrc = (coach.profile_pic.startsWith('http') || coach.profile_pic.startsWith('data:') || coach.profile_pic.startsWith('/'))
+                ? coach.profile_pic
+                : `/static/profile_pictures/${coach.profile_pic}`;
+            avatarContainer.innerHTML = `<img src="${picSrc}" style="width: 100%; height: 100%; object-fit: cover;">`;
         } else if (coach.photos) {
             avatarContainer.innerHTML = `<img src="/static/uploads/${coach.photos}" style="width: 100%; height: 100%; object-fit: cover;">`;
         } else {

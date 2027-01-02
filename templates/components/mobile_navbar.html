@@ -20,8 +20,12 @@
           data-bs-toggle="dropdown"
           aria-expanded="false"
           title="Profile Menu">
-          <div class="profile-avatar-circle">
-            {{ session_user[:1]|upper if session_user else 'U' }}
+          <div id="mobileNavAvatarSlot" data-initial="{{ session_user[:1]|upper if session_user else 'U' }}" class="profile-avatar-circle" style="overflow: hidden;">
+            {% if current_profile_pic_url %}
+              <img src="{{ current_profile_pic_url }}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;">
+            {% else %}
+              {{ session_user[:1]|upper if session_user else 'U' }}
+            {% endif %}
           </div>
           <span class="profile-name d-none d-sm-inline">{{ session_user|title if session_user else '' }}</span>
           <span class="profile-caret">▼</span>
