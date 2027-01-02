@@ -246,7 +246,6 @@
                                     <small class="id-card-caption d-block">REGISTERED MOBILE</small>
                                     <span id="idCardPhone" class="text-white fw-bold font-monospace text-truncate d-block" style="font-size: 0.84rem;">Not provided</span>
                                 </div>
-                                <a id="idCardPhoneLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Call</a>
                             </div>
                         </div>
 
@@ -260,7 +259,6 @@
                                     <small class="id-card-caption d-block">REGISTERED EMAIL</small>
                                     <span id="idCardEmail" class="text-white fw-bold text-truncate d-block" style="font-size: 0.8rem;">Not provided</span>
                                 </div>
-                                <a id="idCardEmailLink" href="#" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Email</a>
                             </div>
                         </div>
 
@@ -1106,28 +1104,9 @@ function showMyIdCard() {
             const phoneVal = data.phone || 'Not provided';
             if (phoneFrontEl) phoneFrontEl.innerText = phoneVal;
             if (phoneEl) phoneEl.innerText = phoneVal;
-            
-            const phoneLink = document.getElementById('idCardPhoneLink');
-            if (phoneLink) {
-                if (data.phone) {
-                    phoneLink.href = 'tel:' + data.phone;
-                    phoneLink.style.display = 'inline-block';
-                } else {
-                    phoneLink.style.display = 'none';
-                }
-            }
 
             const emailVal = data.email || 'Not provided';
             if (emailEl) emailEl.innerText = emailVal;
-            const emailLink = document.getElementById('idCardEmailLink');
-            if (emailLink) {
-                if (data.email) {
-                    emailLink.href = 'mailto:' + data.email;
-                    emailLink.style.display = 'inline-block';
-                } else {
-                    emailLink.style.display = 'none';
-                }
-            }
 
             if (addressEl) addressEl.innerText = data.address || data.facility || 'Official Aquatic Center';
 
