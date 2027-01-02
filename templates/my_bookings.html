@@ -99,9 +99,29 @@
         -webkit-tap-highlight-color: transparent;
     }
     .filter-btn-toggle .filter-badge {
-        background: rgba(255, 255, 255, 0.12);
-        color: #cbd5e1;
+        font-weight: 800;
+        font-size: 0.85rem;
+        padding: 0.3em 0.65em;
+        letter-spacing: 0.02em;
         transition: all 0.25s ease;
+    }
+    .filter-btn-toggle[data-filter="booked"] .filter-badge {
+        background: rgba(59, 130, 246, 0.28);
+        color: #93c5fd;
+        border: 1px solid rgba(59, 130, 246, 0.65);
+        box-shadow: 0 0 10px rgba(59, 130, 246, 0.25);
+    }
+    .filter-btn-toggle[data-filter="active"] .filter-badge {
+        background: rgba(6, 182, 212, 0.28);
+        color: #67e8f9;
+        border: 1px solid rgba(34, 211, 238, 0.7);
+        box-shadow: 0 0 12px rgba(6, 182, 212, 0.3);
+    }
+    .filter-btn-toggle[data-filter="completed"] .filter-badge {
+        background: rgba(16, 185, 129, 0.26);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.6);
+        box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
     }
     .filter-btn-toggle:hover {
         background: rgba(255, 255, 255, 0.08);
@@ -118,6 +138,7 @@
     .filter-btn-toggle.active[data-filter="booked"] .filter-badge {
         background: #ffffff !important;
         color: #1e3a8a !important;
+        border-color: #ffffff !important;
     }
 
     .filter-btn-toggle.active[data-filter="active"] {
@@ -128,18 +149,20 @@
     }
     .filter-btn-toggle.active[data-filter="active"] .filter-badge {
         background: #020617 !important;
-        color: #06b6d4 !important;
+        color: #67e8f9 !important;
+        border-color: #020617 !important;
     }
 
     .filter-btn-toggle.active[data-filter="completed"] {
-        background: #475569 !important;
+        background: #059669 !important;
         color: #ffffff !important;
-        border-color: #64748b !important;
-        box-shadow: 0 4px 16px rgba(71, 85, 105, 0.45) !important;
+        border-color: #10b981 !important;
+        box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4) !important;
     }
     .filter-btn-toggle.active[data-filter="completed"] .filter-badge {
         background: #ffffff !important;
-        color: #0f172a !important;
+        color: #065f46 !important;
+        border-color: #ffffff !important;
     }
 
     /* Modal styling for dark theme */
