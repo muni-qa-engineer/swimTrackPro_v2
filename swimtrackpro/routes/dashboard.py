@@ -80,17 +80,17 @@ def index():
     display_name = (current_user or ("Coach" if role == "trainer" else "Swimmer")).strip().title()
 
     if role == "trainer":
-        welcome_title = f"Welcome Coach {display_name}! 👋" if is_first_login else f"Welcome back, Coach {display_name}! 😊👋"
+        welcome_title = f"Welcome Coach {display_name}!" if is_first_login else f"Welcome back, Coach {display_name}!"
         welcome_subtitle = (
             "Take a quick 1-minute tour of your dashboard and menu."
             if is_first_login
             else "Ready for today's coaching sessions?"
         )
     elif role == "admin":
-        welcome_title = f"Welcome {display_name}! 👋" if is_first_login else f"Welcome back, {display_name}! 😊👋"
+        welcome_title = f"Welcome {display_name}!" if is_first_login else f"Welcome back, {display_name}!"
         welcome_subtitle = "Super Admin Portal • Academy Operations"
     else:
-        welcome_title = f"Welcome {display_name}! 👋" if is_first_login else f"Welcome back, {display_name}! 😊👋"
+        welcome_title = f"Welcome {display_name}!" if is_first_login else f"Welcome back, {display_name}!"
         welcome_subtitle = (
             "Take a quick 1-minute tour of your dashboard and menu."
             if is_first_login

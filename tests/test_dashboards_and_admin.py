@@ -111,6 +111,7 @@ def test_welcome_greeting_first_time_vs_returning_only_on_login(client, cleanup_
     login.login_guest("Greet Tester", test_phone)
     first_dash = client.get("/").get_data(as_text=True)
     assert "Welcome Greet Tester!" in first_dash
+    assert "Welcome Greet Tester! 👋" not in first_dash
     assert 'id="welcomeModalFTUE"' in first_dash
 
     # 2. Navigating to another page and returning to dashboard never re-shows greeting
@@ -126,6 +127,8 @@ def test_welcome_greeting_first_time_vs_returning_only_on_login(client, cleanup_
     return_dash = client.get("/").get_data(as_text=True)
     assert 'id="welcomeToastReturning"' in return_dash
     assert "Welcome back, Greet Tester!" in return_dash
+    assert "Welcome back, Greet Tester! 😊👋" not in return_dash
+    assert return_dash.count("😊👋") == 1
     assert "Ready for your next swim session?" in return_dash
     assert 'id="welcomeModalFTUE"' not in return_dash
 
